@@ -47,7 +47,11 @@ export function DocumentoProtocolo({
           <div>
             <p className="doc-pa-sobretitulo">
               Protocolo alimentar
-              {protocolo?.titulo ? ` · ${protocolo.titulo}` : ""}
+              {/* O título padrão já é "Protocolo alimentar": repetir dava
+                  "PROTOCOLO ALIMENTAR · PROTOCOLO ALIMENTAR" no topo. */}
+              {protocolo?.titulo && protocolo.titulo.trim().toLowerCase() !== "protocolo alimentar"
+                ? ` · ${protocolo.titulo}`
+                : ""}
             </p>
             <h1 className="doc-pa-titulo">Plano alimentar</h1>
           </div>
