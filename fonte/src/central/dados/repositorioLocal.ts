@@ -78,7 +78,7 @@ import { GUIAS } from "./sementes/guias";
 import { PLANOS } from "./sementes/planos";
 import { CONFIGURACOES } from "./sementes/configuracoes";
 import { paraConfiguracoes } from "./mapeadores";
-import type { AlteracaoPaciente, DadosCatalogo, Repositorio } from "./repositorio";
+import type { AlimentoDaNutri, AlteracaoPaciente, DadosCatalogo, Repositorio } from "./repositorio";
 import type { Consulta } from "@/central/types/consulta";
 import { calcularMetricas } from "@/central/utils/metricasDeAcompanhamento";
 import type { FotoDoDiario } from "@/central/types/diarioDeFotos";
@@ -2393,6 +2393,15 @@ export const repositorioLocal: Repositorio = {
     });
     return { id };
   },
+  async alimentosDaNutri() {
+    return [...ALIMENTOS_DA_NUTRI_DEMO.values()].map((a) => structuredClone(a));
+  },
+  async salvarAlimentoDaNutri(alimento: AlimentoDaNutri) {
+    ALIMENTOS_DA_NUTRI_DEMO.set(alimento.id, structuredClone(alimento));
+  },
+  async excluirAlimentoDaNutri(id: string) {
+    ALIMENTOS_DA_NUTRI_DEMO.delete(id);
+  },
   async apagarReceita(id: string) {
     const receita = RECEITAS_DA_DEMO.get(id);
     RECEITAS_DA_DEMO.delete(id);
@@ -2742,6 +2751,9 @@ const AGENDA_DEMO = new Map<string, EventoAgenda>(
 const AREAS_DESLIGADAS_DEMO = new Map<string, string[]>();
 
 /** Cozinha da demonstração: em memória, some ao recarregar (como o resto do modo demonstração). */
+// Os alimentos da nutricionista na demonstração: só na memória.
+const ALIMENTOS_DA_NUTRI_DEMO = new Map<string, AlimentoDaNutri>();
+
 const RECEITAS_DA_DEMO = new Map<string, ReceitaDaNutri>(
   RECEITAS_DEMO.map((r, i) => [r.id, { ...r, enviadaPara: i < 2 ? [PACIENTE_DA_DEMONSTRACAO] : [] }]),
 );

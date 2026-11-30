@@ -131,7 +131,7 @@ import {
 } from "./mapeadores";
 import type { CamposDoDiario, DiaDoDiarioDeViagem, FichaDeViagem, GuiaDeViagem } from "@/central/types/viagem";
 import { normalizarGuia } from "@/central/utils/guiaViagem";
-import type { AlteracaoPaciente, DadosCatalogo, Repositorio } from "./repositorio";
+import type { AlimentoDaNutri, AlteracaoPaciente, DadosCatalogo, Repositorio } from "./repositorio";
 import {
   salvarCatalogoNoCache, lerCatalogoDoCache,
   salvarPacientesNoCache, lerPacientesDoCache,
@@ -2824,6 +2824,27 @@ export const repositorioSupabase: Repositorio = {
     const sb = exigirSupabase();
     const { error } = await sb.rpc("lixeira_apagar_receita", { p_id: id });
     erro("apagar a receita", error);
+  },
+
+  async alimentosDaNutri() {
+    const sb = exigirSupabase();
+    const { data, error } = await sb.from("alimentos_da_nutri").select("id, dados").order("id");
+    erro("carregar os seus alimentos", error);
+    return ((data ?? []) as Linha[]).map((l) => ({ id: texto(l.id), dados: (l.dados ?? {}) as Record<string, unknown> }));
+  },
+
+  async salvarAlimentoDaNutri(alimento: AlimentoDaNutri) {
+    const sb = exigirSupabase();
+    const { error } = await sb
+      .from("alimentos_da_nutri")
+      .upsert({ id: alimento.id, dados: alimento.dados, atualizado_em: new Date().toISOString() });
+    erro("guardar o alimento na sua conta", error);
+  },
+
+  async excluirAlimentoDaNutri(id: string) {
+    const sb = exigirSupabase();
+    const { error } = await sb.from("alimentos_da_nutri").delete().eq("id", id);
+    erro("apagar o alimento da sua conta", error);
   },
 
   async enviarReceita(receitaId: string, pacienteIds: string[]) {

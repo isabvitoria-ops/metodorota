@@ -86,3 +86,20 @@ test("etapa 2: trocas calculadas pelo critério, e as escritas à mão continuam
   // 150 g × 128 kcal/100 g = 192 kcal → 192 ÷ 0,77 = 249 g → arredonda de 5 em 5 → 250 g.
   assert.deepEqual(substituicoesDoItem(comTroca, valor), ["Batata doce cozida - 250g", "Macarrão - 130g"]);
 });
+
+test("etapa 3: meta do dia vem da avaliação mais recente que tem energia", async () => {
+  const { metaDaAvaliacao } = await import("./calculoDoProtocolo.ts");
+  const { AVALIACAO_VAZIA } = await import("../types/protocolo.ts");
+  const antiga = { data: "2026-10-01", dados: { ...AVALIACAO_VAZIA, peso: 64, vet: 1800, ptnGKg: 1.5, lipGKg: 0.8 } };
+  const nova = { data: "2026-11-28", dados: { ...AVALIACAO_VAZIA, peso: 62.5, vet: 1600, ptnGKg: 1.6, lipGKg: 0.85 } };
+  const semEnergia = { data: "2026-11-29", dados: { ...AVALIACAO_VAZIA, peso: 62 } };
+  const m = metaDaAvaliacao([antiga, semEnergia, nova])!;
+  assert.equal(m.data, "2026-11-28");
+  assert.equal(m.kcal, 1600);
+  assert.equal(m.proteina, 100); // 1,6 × 62,5
+  assert.equal(m.gordura, 53.1); // 0,85 × 62,5
+  assert.equal(m.carboidrato, 180.5); // (1600 − 400 − 478) ÷ 4
+  assert.equal(m.ptnGKg, 1.6);
+  assert.equal(m.percentual.proteina, 25);
+  assert.equal(metaDaAvaliacao([semEnergia]), null);
+});
