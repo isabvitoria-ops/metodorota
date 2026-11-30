@@ -148,7 +148,7 @@ export function Calculos() {
       </div>
 
       <div key={geracao}>
-        {aba === "dieta" && <AbaDieta nome={f.aberta.nome} dieta={f.aberta.dieta} mudarDieta={f.mudarDieta} />}
+        {aba === "dieta" && <AbaDieta nome={f.aberta.nome} dieta={f.aberta.dieta} mudarDieta={f.mudarDieta} corpo={f.aberta.corpo} />}
         {aba === "corpo" && <AbaCorpo corpo={f.aberta.corpo} mudar={f.mudarCorpo} />}
         {aba === "macros" && <AbaMacros macros={f.aberta.macros} mudar={f.mudarMacros} />}
       </div>
