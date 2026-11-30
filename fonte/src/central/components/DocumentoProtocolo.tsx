@@ -144,7 +144,9 @@ export function DocumentoProtocolo({
                         )}
                       </th>
                       <td className="doc-data doc-quantidade">
-                        {conteudo.medidasCaseiras && item.medida
+                        {item.escolhaUm && item.substituicoes.some((t) => t.trim())
+                          ? "escolha 1"
+                          : conteudo.medidasCaseiras && item.medida
                           ? `${item.medida.texto}${item.medida.nivel ? ` ${item.medida.nivel}` : ""}${item.medida.ou ? ` ou ${item.medida.ou.texto}` : ""}`
                           : item.quantidade}
                       </td>

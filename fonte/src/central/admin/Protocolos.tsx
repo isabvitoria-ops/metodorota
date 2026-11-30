@@ -22,6 +22,9 @@ import { dataBonita } from "@/central/utils/situacao";
 import { AreaDeLinhas, AreaTexto, Campo, NumeroDecimal, Selecao, Texto } from "./componentes/Campos";
 import { EditorDaMedidaCaseira } from "./EditorDaMedidaCaseira";
 import { ColinhaDeMedidas } from "./ColinhaDeMedidas";
+import { Modal } from "./componentes/Modal";
+import { fichaDaPaciente, fichasParaConferir, guardarFichaDaPaciente, refeicoesDaFicha } from "./fichaDoProtocolo";
+import { divergencias, gramasEmTexto, porcentagem, type Divergencia } from "@/central/utils/divergenciaDoCalculo";
 import { numeroDeTexto, textoDeNumero } from "@/central/utils/numero";
 import { conferirAvaliacao } from "@/central/utils/conferenciaAvaliacao";
 import {
@@ -236,6 +239,17 @@ function EditorDoProtocolo({
   // As receitas da Cozinha, para ela escolher qual vai em cada refeição.
   // Se não carregarem, o editor continua: só some a escolha de receita.
   const [receitas, definirReceitas] = useState<ReceitaDaNutri[]>([]);
+
+  // Conferir com a ficha do Cálculos (30/11/2026): só ela vê o aviso.
+  const fichas = useMemo(() => fichasParaConferir(), []);
+  const [fichaId, definirFichaId] = useState(() => fichaDaPaciente(paciente.id, paciente.nome, fichas));
+  const daFicha = useMemo(() => refeicoesDaFicha(fichaId), [fichaId]);
+  const avisos = useMemo(
+    () => (daFicha ? divergencias(conteudo.refeicoes, daFicha) : []),
+    [conteudo.refeicoes, daFicha],
+  );
+  const [conferirAntes, definirConferirAntes] = useState(false);
+
   useEffect(() => {
     let vivo = true;
     repositorio
@@ -296,6 +310,15 @@ function EditorDoProtocolo({
 
     return () => clearTimeout(relogio);
   }, [titulo, conteudo, ajustes, paciente.id, aoMudar]);
+
+  function publicar() {
+    void executar(async () => {
+      // Salvar antes de publicar: sem isto, publicar mandaria para a
+      // paciente a versão de antes da última correção na tela.
+      await repositorio.salvarRascunhoProtocolo(paciente.id, titulo, limpar(conteudo), ajustes.trim() || null);
+      await repositorio.publicarProtocolo(paciente.id);
+    }, `Publicado. ${paciente.nome} já vê o protocolo no aplicativo.`);
+  }
 
   async function executar(acao: () => Promise<void>, mensagem: string) {
     definirOcupado(true);
@@ -462,6 +485,36 @@ function EditorDoProtocolo({
         </p>
       )}
 
+      {fichas.length > 0 && conteudo.refeicoes.length > 0 && (
+        <div className="c-conferir-ficha">
+          <Campo
+            rotulo="Conferir com a ficha do Cálculos"
+            dica={
+              fichaId
+                ? avisos.length > 0
+                  ? `${avisos.length === 1 ? "1 alimento está" : `${avisos.length} alimentos estão`} mais de 15% diferente da ficha. Só você vê este aviso.`
+                  : "Os gramas daqui batem com a ficha (até 15% de diferença). Só você vê este aviso."
+                : "Escolha a ficha desta paciente para o app comparar os gramas. A ficha fica neste navegador."
+            }
+          >
+            <Selecao
+              valor={fichaId}
+              aoMudar={(id) => {
+                definirFichaId(id);
+                guardarFichaDaPaciente(paciente.id, id);
+              }}
+              opcoes={[
+                { valor: "", rotulo: "Não conferir" },
+                ...fichas.map((f) => ({
+                  valor: f.id,
+                  rotulo: `${f.nome}${f.atualizadoEm ? ` · ${diaBonito(f.atualizadoEm.slice(0, 10))}` : ""}`,
+                })),
+              ]}
+            />
+          </Campo>
+        </div>
+      )}
+
       {/* Com o dia montado inteiro, a tela passa de cem campos. Fechar tudo
           de uma vez e abrir so a refeicao em que ela esta mexendo e o que
           ela pediu -- e o que torna a tela utilizavel num plano completo. */}
@@ -497,6 +550,7 @@ function EditorDoProtocolo({
           primeira={iRefeicao === 0}
           ultima={iRefeicao === conteudo.refeicoes.length - 1}
           recolhida={recolhidas.has(iRefeicao)}
+          avisos={avisos.filter((a) => a.refeicao === iRefeicao)}
           aoRecolher={() => definirRecolhidas(alternar(recolhidas, iRefeicao))}
           aoTrocar={(nova) => definirConteudo(trocarRefeicao(conteudo, iRefeicao, nova))}
           aoDuplicar={() => {
@@ -601,19 +655,7 @@ function EditorDoProtocolo({
           type="button"
           className="c-botao c-botao-secundario"
           disabled={ocupado || conteudo.refeicoes.length === 0}
-          onClick={() =>
-            void executar(async () => {
-              // Salvar antes de publicar: sem isto, publicar mandaria para a
-              // paciente a versão de antes da última correção na tela.
-              await repositorio.salvarRascunhoProtocolo(
-                paciente.id,
-                titulo,
-                limpar(conteudo),
-                ajustes.trim() || null,
-              );
-              await repositorio.publicarProtocolo(paciente.id);
-            }, `Publicado. ${paciente.nome} já vê o protocolo no aplicativo.`)
-          }
+          onClick={() => (avisos.length > 0 ? definirConferirAntes(true) : publicar())}
         >
           Publicar para {paciente.nome.split(" ")[0]}
         </button>
@@ -709,6 +751,42 @@ function EditorDoProtocolo({
           fotos={fotosDoPdf}
         />
       )}
+
+      {conferirAntes && (
+        <Modal
+          titulo={avisos.length === 1 ? "1 alimento diferente da ficha" : `${avisos.length} alimentos diferentes da ficha`}
+          aoFechar={() => definirConferirAntes(false)}
+        >
+          <ul className="c-divergencias">
+            {avisos.map((a) => (
+              <li key={`${a.refeicao}-${a.opcao}-${a.item}`}>
+                <strong>
+                  {a.refeicaoNome} · {a.alimento}
+                </strong>
+                <span>
+                  Aqui {gramasEmTexto(a.noTexto)} · na ficha {gramasEmTexto(a.naFicha)} ({porcentagem(a.diferenca)})
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="c-dica">Pode ser de propósito. Se for, publique assim mesmo.</p>
+          <div className="c-modal-acoes">
+            <button type="button" className="c-botao" onClick={() => definirConferirAntes(false)}>
+              Revisar
+            </button>
+            <button
+              type="button"
+              className="c-botao c-botao-secundario"
+              onClick={() => {
+                definirConferirAntes(false);
+                publicar();
+              }}
+            >
+              Publicar mesmo assim
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -722,12 +800,15 @@ function BlocoDaRefeicao({
   primeira,
   ultima,
   recolhida,
+  avisos = [],
   aoRecolher,
   aoTrocar,
   aoDuplicar,
   aoRemover,
   aoMover,
 }: {
+  /** O que não bate com a ficha do Cálculos, nesta refeição. */
+  avisos?: Divergencia[];
   refeicao: RefeicaoProtocolo;
   grupos: GrupoDoProtocolo[];
   receitas: ReceitaDaNutri[];
@@ -831,7 +912,12 @@ function BlocoDaRefeicao({
           )}
 
           {opcao.itens.map((item, iItem) => (
-            <div key={iItem} className="c-linha-item">
+            <div key={iItem} className={`c-linha-item${item.escolhaUm ? " c-linha-escolha" : ""}`}>
+              {item.escolhaUm && (
+                <p className="c-escolha-etiqueta">
+                  <strong>Grupo · ela vê “escolha 1”</strong> — escolhe uma das opções da lista
+                </p>
+              )}
               <div className="c-duas-colunas">
                 <Campo rotulo="Alimento">
                   <Texto
@@ -844,6 +930,7 @@ function BlocoDaRefeicao({
                     }
                   />
                 </Campo>
+                {!item.escolhaUm && (
                 <Campo rotulo="Quantidade">
                   <Texto
                     valor={item.quantidade}
@@ -857,8 +944,17 @@ function BlocoDaRefeicao({
                     }
                     placeholder="3 fatias - 75g"
                   />
+                  {avisos
+                    .filter((a) => a.opcao === iOpcao && a.item === iItem)
+                    .map((a) => (
+                      <span key="aviso" className="c-aviso-ficha" role="status">
+                        Aqui <b>{gramasEmTexto(a.noTexto)}</b> · na ficha do Cálculos <b>{gramasEmTexto(a.naFicha)}</b>. Diferença de{" "}
+                        {porcentagem(a.diferenca)}.
+                      </span>
+                    ))}
                 </Campo>
-                {caseiras && (
+                )}
+                {caseiras && !item.escolhaUm && (
                   <EditorDaMedidaCaseira
                     medida={item.medida}
                     alimento={item.alimento}
@@ -870,10 +966,13 @@ function BlocoDaRefeicao({
                     }
                   />
                 )}
-                <Campo rotulo="Substituições" dica="Uma por linha. Pode não ter nenhuma.">
+                <Campo
+                  rotulo={item.escolhaUm ? "Opções do grupo" : "Substituições"}
+                  dica={item.escolhaUm ? "Uma por linha, com a quantidade: “Arroz cozido - 130g”." : "Uma por linha. Pode não ter nenhuma."}
+                >
                   <AreaDeLinhas
                     valor={item.substituicoes}
-                    linhas={2}
+                    linhas={item.escolhaUm ? 4 : 2}
                     placeholder={"Tapioca - 70g\nPão francês - 1 unidade"}
                     aoMudar={(lista) =>
                       trocarOpcao(iOpcao, {
@@ -884,6 +983,23 @@ function BlocoDaRefeicao({
                       })
                     }
                   />
+                  {(item.escolhaUm || item.substituicoes.filter((t) => t.trim()).length >= 2) && (
+                    <label className="c-check c-escolha-marcar">
+                      <input
+                        type="checkbox"
+                        checked={item.escolhaUm === true}
+                        onChange={(ev) =>
+                          trocarOpcao(iOpcao, {
+                            ...opcao,
+                            itens: opcao.itens.map((x, j) =>
+                              j === iItem ? { ...x, escolhaUm: ev.target.checked || undefined } : x,
+                            ),
+                          })
+                        }
+                      />
+                      <span>Ela escolhe uma da lista (“escolha 1”)</span>
+                    </label>
+                  )}
                 </Campo>
                 <Campo rotulo="Link do produto" dica="Cole a URL de compra ou referencia. Fica clicavel para a paciente.">
                   <Texto
@@ -955,6 +1071,8 @@ function BlocoDaRefeicao({
                         substituicoes: grupo.itens.map((i) =>
                           i.quantidade ? `${i.alimento} - ${i.quantidade}` : i.alimento,
                         ),
+                        // Grupo é escolha: ela vê "escolha 1" (30/11/2026).
+                        escolhaUm: true,
                       },
                     ],
                   });

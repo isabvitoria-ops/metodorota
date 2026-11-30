@@ -2085,6 +2085,39 @@ textarea.c-campo:focus {
   scroll-margin-top: calc(58px + env(safe-area-inset-top, 0px));
 }
 
+/* A refeição fechada numa linha (abrir na próxima refeição, 30/11/2026). */
+.c-prot-fechada {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.c-prot-fechada > svg { flex: none; color: var(--marca-azul-medio); }
+.c-prot-fechada-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.c-prot-fechada-hora { font-size: 12.5px; font-weight: 700; color: var(--primary-dark); }
+.c-prot-fechada-nome { font-family: var(--font-display); font-size: 19px; color: var(--text); line-height: 1.2; }
+.c-prot-fechada-resumo { font-size: 13.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-prot-dia-todo {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--primary-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .c-prot-refeicao--proxima {
   border-color: var(--primary);
   box-shadow: var(--shadow-forte);
@@ -2199,6 +2232,45 @@ textarea.c-campo:focus {
 }
 
 .c-prot-item-link { display: inline-flex; margin-top: 8px; }
+
+/* "Escolha 1" (grupo dentro da refeição, 30/11/2026): o nome do grupo, a
+   etiqueta e as opções lado a lado, com "ou" entre elas. */
+.c-prot-escolha-etiqueta {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--marca-gelo);
+  color: var(--marca-nanquim);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.c-prot-escolha-opcoes { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.c-prot-escolha-opcoes > li { display: flex; flex-direction: column; }
+.c-prot-escolha-ou {
+  align-self: center;
+  margin: 3px 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--marca-azul-medio);
+}
+.c-prot-escolha-opcao {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--marca-marfim);
+  color: var(--marca-nanquim);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.c-prot-escolha-opcao > span { min-width: 0; overflow-wrap: anywhere; }
+.c-prot-escolha-opcao strong { flex: none; color: var(--marca-azul-profundo); font-variant-numeric: tabular-nums; }
 
 .c-prot-trocas {
   margin-top: 10px;
@@ -4362,6 +4434,35 @@ textarea.c-campo:focus {
 /* Montar o protocolo à mão: cada alimento é uma linha com seu próprio
    "remover", e as setas reordenam a refeição. Sem o filete e o respiro, dez
    alimentos seguidos viram uma parede de campos onde ela se perde. */
+/* Conferir com a ficha do Cálculos (30/11/2026): só a nutricionista vê. */
+.c-conferir-ficha {
+  margin: 10px 0 4px;
+  padding: 12px 14px 2px;
+  border-radius: var(--radius);
+  background: var(--marca-gelo);
+}
+.c-aviso-ficha {
+  display: block;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-left: 4px solid var(--marca-limao);
+  border-radius: var(--radius-sm);
+  background: var(--marca-marfim);
+  color: var(--marca-nanquim);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.c-divergencias { margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.c-divergencias li { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 4px solid var(--marca-limao); }
+.c-divergencias strong { color: var(--marca-nanquim); }
+.c-divergencias span { font-size: 14px; color: var(--marca-nanquim); }
+
+/* No editor: o item que é grupo "escolha 1". */
+.c-linha-escolha { border-left: 3px solid var(--marca-gelo); padding-left: 10px; }
+.c-escolha-etiqueta { margin: 0 0 6px; font-size: 13.5px; color: var(--marca-nanquim); }
+.c-escolha-etiqueta strong { color: var(--marca-azul-profundo); }
+.c-escolha-marcar { margin-top: 8px; }
+
 .c-linha-item + .c-linha-item {
   margin-top: 6px;
   padding-top: 12px;

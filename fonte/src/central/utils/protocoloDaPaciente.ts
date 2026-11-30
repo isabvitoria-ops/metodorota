@@ -72,6 +72,34 @@ export function proximaRefeicao(refeicoes: RefeicaoProtocolo[], agoraEmMinutos: 
   return melhor;
 }
 
+/**
+ * Qual refeição a tela abre (pedido dela em 30/11/2026, da auditoria
+ * Amplinutri): a próxima do dia; depois da última, a primeira do dia
+ * seguinte (`amanha`). Sem horários suficientes, `null`: a tela fica toda
+ * aberta, como sempre foi.
+ */
+export function refeicaoParaAbrir(
+  refeicoes: RefeicaoProtocolo[],
+  agoraEmMinutos: number,
+): { indice: number; amanha: boolean } | null {
+  const proxima = proximaRefeicao(refeicoes, agoraEmMinutos);
+  if (proxima !== null) return { indice: proxima, amanha: false };
+  const horarios = refeicoes.map((r) => minutosDoHorario(r.horario));
+  if (horarios.filter((h) => h !== null).length < 2) return null;
+  let primeira: number | null = null;
+  horarios.forEach((h, i) => {
+    if (h !== null && (primeira === null || h < (horarios[primeira] as number))) primeira = i;
+  });
+  return primeira === null ? null : { indice: primeira, amanha: true };
+}
+
+/** A linha de uma refeição fechada: os primeiros alimentos, separados por vírgula. */
+export function resumoDaRefeicao(itens: { alimento: string }[], quantos = 3): string {
+  const nomes = itens.map((i) => i.alimento.trim()).filter(Boolean);
+  const visiveis = nomes.slice(0, quantos).join(", ");
+  return nomes.length > quantos ? `${visiveis} e mais ${nomes.length - quantos}` : visiveis;
+}
+
 /** "Atualizado em 10/11/2026 · versão 3 · 4 refeições" — só o que existe. */
 export function resumoDoProtocolo(protocolo: Protocolo): string {
   const partes: string[] = [];

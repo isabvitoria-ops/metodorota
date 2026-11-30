@@ -28,6 +28,13 @@ export interface ItemProtocolo {
    * da quantidade (que continua guardada para a nutricionista).
    */
   medida?: MedidaCaseira;
+  /**
+   * "Escolha 1" (pedido dela em 30/11/2026, da auditoria Amplinutri): as
+   * substituições são as opções de um GRUPO, e a paciente escolhe uma. Ela
+   * vê o nome do item com a etiqueta "escolha 1" e as opções lado a lado,
+   * em vez de "pode trocar por". O "+ Usar um grupo…" do editor já liga.
+   */
+  escolhaUm?: boolean;
 }
 
 /** Os utensílios que têm desenho (ver components/Utensilios.tsx). */
