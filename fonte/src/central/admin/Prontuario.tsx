@@ -247,7 +247,7 @@ export function Prontuario() {
           rotulo="Mais sobre esta paciente"
           itens={[
             { rotulo: "Cadastro e plano", aoEscolher: () => navegar(rotas.adminPaciente(paciente.id)) },
-            { rotulo: "Protocolo", aoEscolher: () => navegar(rotas.adminProtocolo(paciente.id)) },
+            { rotulo: "Plano alimentar", aoEscolher: () => navegar(rotas.adminProtocolo(paciente.id)) },
             { rotulo: "Treino", aoEscolher: () => navegar(rotas.adminTreino(paciente.id)) },
             { rotulo: "Metas", aoEscolher: () => navegar(rotas.adminMetasDe(paciente.id)) },
             {
