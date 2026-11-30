@@ -23,6 +23,7 @@ import {
   somaDoNutriente,
   textoDaCelula,
   valorDe,
+  energiaDoAlimento,
   type Alimento,
   type ItemDaDieta,
   type Medida,
@@ -31,7 +32,8 @@ import { BotaoConfirmar } from "./ui";
 
 export const MACROS: [string, string, number][] = [
   ["energia_kcal", "kcal", 0],
-  ["carboidrato", "CHO", 1],
+  ["carboidrato", "CHO tot.", 1],
+  ["carboidrato_disponivel", "CHO disp.", 1],
   ["proteina", "PTN", 1],
   ["lipideos", "LIP", 1],
   ["fibra_alimentar", "Fibra", 1],
@@ -467,6 +469,20 @@ export function CartaoRefeicao({
                     <td>{mostrar(g, 0)}</td>
                     {MACROS.map(([chave, , casas]) => {
                       const { texto, dica } = textoDaCelula(a, chave, g, casas);
+                      if (chave === "energia_kcal" && texto !== "—") {
+                        // R1: a energia da tabela fica à mão, para comparar.
+                        const e = energiaDoAlimento(a);
+                        const daTabela = porGramas(valorDe(a, "energia_tabela"), g) as number | null;
+                        return (
+                          <td
+                            key={chave}
+                            title={`Energia padronizada (4×PTN + 9×LIP + 4×CHO disp. + 2×fibra). Pela tabela: ${mostrar(daTabela, 0)} kcal.${e?.estimada ? " Estimada: a tabela não traz a fibra deste alimento." : ""}`}
+                          >
+                            {e?.estimada ? "≈" : ""}
+                            {texto}
+                          </td>
+                        );
+                      }
                       return (
                         <td key={chave} title={dica}>
                           {texto}

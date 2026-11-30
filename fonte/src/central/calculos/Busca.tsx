@@ -6,7 +6,7 @@
  * "este alimento não existe".
  */
 import { useId, useState } from "react";
-import { buscar, etiquetaDaFonte, semAcento, valorDe, type Alimento } from "./tabela";
+import { buscar, energiaDoAlimento, etiquetaDaFonte, semAcento, type Alimento } from "./tabela";
 
 export function Busca({
   aoEscolher,
@@ -25,8 +25,11 @@ export function Busca({
   const [achados, definirAchados] = useState<Alimento[]>(() => (textoInicial ? buscar(textoInicial) : []));
   const [aberta, definirAberta] = useState(() => semAcento(textoInicial).replace(/[^a-z0-9]/g, "").length >= 2);
   const [marcado, definirMarcado] = useState(0);
+  // R8: alimento sem energia nem macros na tabela não entra sem aviso.
+  const [semDados, definirSemDados] = useState<Alimento | null>(null);
 
   function procurar(t: string) {
+    definirSemDados(null);
     definirTexto(t);
     const lista = buscar(t);
     definirAchados(lista);
@@ -35,6 +38,12 @@ export function Busca({
   }
 
   function escolher(a: Alimento) {
+    if (energiaDoAlimento(a)?.kcal == null) {
+      definirSemDados(a);
+      definirAberta(false);
+      return;
+    }
+    definirSemDados(null);
     aoEscolher(a);
     definirTexto("");
     definirAchados([]);
@@ -68,6 +77,12 @@ export function Busca({
           }
         }}
       />
+      {semDados && (
+        <p className="c-cx-busca-bloqueio" role="alert">
+          <strong>“{semDados.nome}” ({etiquetaDaFonte(semDados.fonte)}) não tem energia nem macros nesta tabela.</strong> Escolha o mesmo
+          alimento em outra tabela (TBCA ou IBGE) ou cadastre em “Meus alimentos”.
+        </p>
+      )}
       {aberta && (
         <div className="c-cx-busca-lista" id={id} role="listbox">
           {achados.length === 0 ? (
@@ -93,8 +108,10 @@ export function Busca({
                 <small>
                   {etiquetaDaFonte(a.fonte)}
                   {a.grupo ? ` · ${a.grupo}` : ""}
-                  {valorDe(a, "energia_kcal") === null ? " · sem calorias nesta tabela" : ""}
+                  {energiaDoAlimento(a)?.kcal == null ? " · sem dados de energia nesta tabela" : ""}
                 </small>
+                {/* R9: o IBGE é preparo genérico (a omelete é frita; o peito de peru, cozido). */}
+                {a.fonte === "ibge" && <small className="c-cx-busca-aviso">Preparo genérico do IBGE: confira se é o alimento certo.</small>}
               </div>
             ))
           )}

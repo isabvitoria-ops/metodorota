@@ -6,7 +6,8 @@
  */
 import { useEffect, useState } from "react";
 import { FolhaDeDocumento } from "@/central/components/FolhaDeDocumento";
-import { distribuicao, porGramas, porQuilo } from "./motor/calculos.mjs";
+import { porGramas, porQuilo } from "./motor/calculos.mjs";
+import { distribuicaoPadronizada } from "./motor/energia.mjs";
 import { MEDIDA_GRAMA, gramasDoItem, itensDoDia, normalizarRefeicao, refeicaoNova } from "./motor/dieta.mjs";
 import type { Dieta, Refeicao } from "./estado";
 import { CartaoRefeicao, MACROS, type SugestaoAberta } from "./Refeicao";
@@ -275,7 +276,14 @@ export function AbaDieta({
   const marca = (chave: string) => (incompleto[chave] ? " *" : "");
   const peso = Math.max(0, num(dieta.peso));
   const meta = Math.max(0, num(dieta.meta));
-  const dist = distribuicao(soma.carboidrato, soma.proteina, soma.lipideos) as Record<string, number> | null;
+  // R4: a % é sobre o MESMO total da energia padronizada (soma = 100%).
+  const dist = distribuicaoPadronizada({
+    proteina: soma.proteina ?? null,
+    lipideos: soma.lipideos ?? null,
+    carboidratoDisponivel: soma.carboidrato_disponivel ?? null,
+    fibra: soma.fibra_alimentar ?? null,
+    alcool: 0,
+  }) as Record<string, number> | null;
   const gramas = (v: number | null, chave: string) => (v === null ? "—" : `${mostrar(v, 1)} g${marca(chave)}`);
   const apoio = (chave: string, valor: number | null) =>
     dist ? `${mostrar(dist[chave], 0)}%` + (peso ? ` · ${mostrar(porQuilo(valor, peso) as number | null, 1)} g/kg` : "") : "";
@@ -286,6 +294,7 @@ export function AbaDieta({
 
   return (
     <div className="c-calc">
+      <AvisoDaEnergiaPadronizada />
       <Secao numero={1} titulo="Paciente">
         <Grade>
           <CampoTexto rotulo="Peso (kg) — para o g/kg" valor={dieta.peso} placeholder="65" aoMudar={(v) => mudarDieta((d) => ({ ...d, peso: v }))} invalido={num(dieta.peso) < 0} />
@@ -337,12 +346,17 @@ export function AbaDieta({
                 ? `meta ${mostrar(meta, 0)} · ${mostrar(Math.abs(soma.energia_kcal - meta), 0)} ${soma.energia_kcal >= meta ? "acima" : "abaixo"}`
                 : "",
             ],
-            ["Carboidrato", gramas(soma.carboidrato ?? null, "carboidrato"), apoio("carboidrato", soma.carboidrato ?? null)],
+            ["Carboidrato disponível", gramas(soma.carboidrato_disponivel ?? null, "carboidrato_disponivel"), apoio("carboidrato", soma.carboidrato_disponivel ?? null)],
+            ["Carboidrato total", gramas(soma.carboidrato ?? null, "carboidrato"), "disponível + fibra"],
             ["Proteína", gramas(soma.proteina ?? null, "proteina"), apoio("proteina", soma.proteina ?? null)],
             ["Gordura", gramas(soma.lipideos ?? null, "lipideos"), apoio("lipideo", soma.lipideos ?? null)],
-            ["Fibra", gramas(soma.fibra_alimentar ?? null, "fibra_alimentar")],
+            ["Fibra", gramas(soma.fibra_alimentar ?? null, "fibra_alimentar"), dist ? `${mostrar(dist.fibra, 0)}% (2 kcal/g)` : ""],
           ]}
         />
+        <p className="c-calc-dica" style={{ marginTop: 8 }}>
+          Energia = 4 × proteína + 9 × gordura + 4 × carboidrato disponível + 2 × fibra, em todo alimento e em todas as tabelas. A % é sobre esse
+          mesmo total. Passe o dedo ou o mouse na caloria de um alimento para ver a energia que a tabela traz.
+        </p>
         {faltouAlgo > 0 && (
           <Avisos
             linhas={[
@@ -421,7 +435,8 @@ export function AbaDieta({
           dieta={dieta}
           totais={[
             ["Calorias", mostrar(soma.energia_kcal, 0) + marca("energia_kcal")],
-            ["Carboidrato", gramas(soma.carboidrato ?? null, "carboidrato")],
+            ["Carboidrato disponível", gramas(soma.carboidrato_disponivel ?? null, "carboidrato_disponivel")],
+            ["Carboidrato total", gramas(soma.carboidrato ?? null, "carboidrato")],
             ["Proteína", gramas(soma.proteina ?? null, "proteina")],
             ["Gordura", gramas(soma.lipideos ?? null, "lipideos")],
             ["Fibra", gramas(soma.fibra_alimentar ?? null, "fibra_alimentar")],
@@ -449,6 +464,44 @@ export function AbaDieta({
       </Secao>
 
       <MeusAlimentos dieta={dieta} aoMudar={() => definirVersao((v) => v + 1)} />
+    </div>
+  );
+}
+
+/**
+ * R12: uma vez só, avisa que o cálculo de energia mudou. As fichas não são
+ * alteradas (guardam código e gramas); o número novo aparece ao abrir.
+ */
+const CHAVE_AVISO_ENERGIA = "marvia-aviso-energia-padronizada";
+function AvisoDaEnergiaPadronizada() {
+  const [visto, definirVisto] = useState(() => {
+    try {
+      return localStorage.getItem(CHAVE_AVISO_ENERGIA) === "1";
+    } catch {
+      return true;
+    }
+  });
+  if (visto) return null;
+  return (
+    <div className="c-aviso" role="status" style={{ marginBottom: 12 }}>
+      <span>
+        <strong>O cálculo de energia foi padronizado.</strong> Agora toda caloria é 4 × proteína + 9 × gordura + 4 × carboidrato disponível + 2 ×
+        fibra, em qualquer tabela. Os totais das fichas podem mudar um pouco; os alimentos e os gramas não mudaram.
+      </span>
+      <button
+        type="button"
+        className="c-botao c-botao-pequeno"
+        onClick={() => {
+          try {
+            localStorage.setItem(CHAVE_AVISO_ENERGIA, "1");
+          } catch {
+            /* sem armazenamento: some só nesta visita */
+          }
+          definirVisto(true);
+        }}
+      >
+        Entendi
+      </button>
     </div>
   );
 }
