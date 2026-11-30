@@ -4457,6 +4457,19 @@ textarea.c-campo:focus {
 .c-divergencias strong { color: var(--marca-nanquim); }
 .c-divergencias span { font-size: 14px; color: var(--marca-nanquim); }
 
+/* Busca de alimento: avisos (análise MARVIA × Amplinutri, R8 e R9). */
+.c-cx-busca-item .c-cx-busca-aviso { display: block; margin-top: 2px; color: var(--marca-cereja); font-size: 12px; }
+.c-cx-busca-bloqueio {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--marca-cereja);
+  border-radius: var(--radius-sm);
+  background: var(--marca-marfim);
+  color: var(--marca-nanquim);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
 /* O protocolo que calcula (juntar Cálculos e Protocolo, etapa 1). Uma
    linha por alimento: de onde vem, o nome que ela vê, a quantidade e os
    macros. No celular, a linha vira um cartão. */

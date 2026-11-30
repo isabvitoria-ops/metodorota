@@ -11,6 +11,7 @@
  *   * os arquivos de dados são os MESMOS da ferramenta (nutri/dados/*.json),
  *     lidos do site — o app não carrega uma segunda cópia.
  */
+import { energiaPadronizada } from "./motor/energia.mjs";
 import { porGramas, somar } from "./motor/calculos.mjs";
 import { MEDIDA_GRAMA, gramasDoItem, ordenarPorRelevancia, porcaoEquivalente, CRITERIO_PADRAO } from "./motor/dieta.mjs";
 import { listarAlimentos, medidasDe } from "./motor/meusAlimentos.mjs";
@@ -180,7 +181,40 @@ export function etiquetaDaFonte(fonte: Fonte): string {
 }
 
 /** O valor de um nutriente naquele alimento, por 100 g, ou null. */
+/**
+ * O valor de um nutriente, por 100 g — com a energia PADRONIZADA (análise
+ * MARVIA × Amplinutri, R1/R2, aprovada em 30/11/2026; ver
+ * motor/energia.mjs):
+ *   * "energia_kcal": 4×PTN + 9×LIP + 4×CHO disponível + 2×fibra + 7×álcool;
+ *   * "energia_tabela": a caloria que a tabela traz (só informação);
+ *   * "carboidrato_disponivel": total − fibra (na TBCA e nos alimentos
+ *     dela, o carboidrato já é o disponível).
+ * "carboidrato" continua sendo o que a tabela traz (o total, na TACO,
+ * IBGE e USDA).
+ */
 export function valorDe(alimento: Alimento | null | undefined, chave: string): number | null {
+  if (chave === "energia_kcal") return energiaDoAlimento(alimento)?.kcal ?? null;
+  if (chave === "carboidrato_disponivel") return energiaDoAlimento(alimento)?.carboidratoDisponivel ?? null;
+  if (chave === "energia_tabela") return valorDaTabela(alimento, "energia_kcal");
+  return valorDaTabela(alimento, chave);
+}
+
+/** A energia padronizada do alimento, por 100 g, e se ela é estimada (sem fibra na tabela). */
+export function energiaDoAlimento(alimento: Alimento | null | undefined) {
+  if (!alimento) return null;
+  const v = (chave: string) => valorDaTabela(alimento, chave);
+  return energiaPadronizada({
+    proteina: v("proteina"),
+    lipideos: v("lipideos"),
+    carboidrato: v("carboidrato"),
+    fibra: v("fibra_alimentar"),
+    alcool: v("alcool"),
+    choJaDisponivel: alimento.fonte === "importada" || alimento.fonte === "meu",
+  }) as { kcal: number | null; carboidratoDisponivel: number | null; estimada: boolean };
+}
+
+/** O valor como a tabela traz, sem conta nenhuma. */
+export function valorDaTabela(alimento: Alimento | null | undefined, chave: string): number | null {
   if (!alimento) return null;
   if (alimento.fonte === "importada" || alimento.fonte === "meu") {
     const v = alimento.bruto[chave];

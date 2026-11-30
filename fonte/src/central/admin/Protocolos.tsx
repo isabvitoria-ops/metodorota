@@ -1236,7 +1236,8 @@ function valoresPorCem(codigo: string): Macros | null {
   return {
     kcal: valorDe(a, "energia_kcal"),
     proteina: valorDe(a, "proteina"),
-    carboidrato: valorDe(a, "carboidrato"),
+    // Carboidrato DISPONÍVEL: é o que entra na energia padronizada (R2).
+    carboidrato: valorDe(a, "carboidrato_disponivel"),
     gordura: valorDe(a, "lipideos"),
   };
 }
@@ -1261,7 +1262,7 @@ function CabecalhoDosItens() {
       <span>Quantidade</span>
       <span className="c-pc-n">kcal</span>
       <span className="c-pc-n">Prot.</span>
-      <span className="c-pc-n">Carb.</span>
+      <span className="c-pc-n" title="Carboidrato disponível (total − fibra)">Carb.</span>
       <span className="c-pc-n">Gord.</span>
       <span />
     </div>
@@ -1386,13 +1387,14 @@ function TotalDoDia({ conteudo, porCem }: { conteudo: ConteudoProtocolo; porCem:
         Proteína <strong>{gramasDeMacro(t.proteina)} g</strong>
       </span>
       <span>
-        Carboidrato <strong>{gramasDeMacro(t.carboidrato)} g</strong>
+        Carb. disponível <strong>{gramasDeMacro(t.carboidrato)} g</strong>
       </span>
       <span>
         Gordura <strong>{gramasDeMacro(t.gordura)} g</strong>
       </span>
       <small className="c-pc-dia-nota">
-        Só os alimentos da tabela{temVersoes ? "; nas refeições com versões, conta a primeira" : ""}.
+        Só os alimentos da tabela{temVersoes ? "; nas refeições com versões, conta a primeira" : ""}. Energia = 4×proteína + 9×gordura + 4×carboidrato
+        disponível + 2×fibra, a mesma do Cálculos.
       </small>
     </div>
   );
