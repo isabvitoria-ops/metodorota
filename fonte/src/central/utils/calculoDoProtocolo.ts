@@ -6,7 +6,9 @@
  * (`porCem`), para esta parte não depender de a tabela estar carregada e
  * poder ser testada sozinha.
  */
-import type { ConteudoProtocolo, ItemProtocolo } from "@/central/types/protocolo";
+import type { ConteudoProtocolo, ItemProtocolo, MedidaCaseira, TrocaDaTabela, Utensilio } from "@/central/types/protocolo";
+import { MEDIDA_GRAMA, porcaoEquivalente } from "@/central/calculos/motor/dieta.mjs";
+import { medidaDoTexto } from "@/central/utils/medidaDoTexto";
 
 export interface Macros {
   kcal: number | null;
@@ -73,4 +75,108 @@ export function itemDaTabela(codigo: string, nomeTabela: string, gramas = 100): 
 export function comGramas(item: ItemProtocolo, gramas: number): ItemProtocolo {
   if (!item.calculo) return item;
   return { ...item, quantidade: quantidadeDosGramas(gramas), calculo: { ...item.calculo, gramas } };
+}
+
+// ---------------------------------------------------------------- etapa 2
+
+/** Valor por 100 g de um código, por chave da tabela (energia_kcal, proteina…). */
+export type ValorPorCem = (codigo: string, chave: string) => number | null;
+
+const PLURAL: Record<string, string> = {
+  colher: "colheres",
+  concha: "conchas",
+  escumadeira: "escumadeiras",
+  xícara: "xícaras",
+  fatia: "fatias",
+  unidade: "unidades",
+  filé: "filés",
+  pedaço: "pedaços",
+  copo: "copos",
+  pegador: "pegadores",
+  cheia: "cheias",
+  cheio: "cheios",
+  rasa: "rasas",
+  raso: "rasos",
+  média: "médias",
+  médio: "médios",
+  grande: "grandes",
+  pequena: "pequenas",
+  pequeno: "pequenos",
+};
+
+/**
+ * "3 colheres de servir cheias": a medida no plural quando passa de 1. Só
+ * as palavras conhecidas mudam; a que vem logo depois de "de" ("de sopa",
+ * "de servir") fica como está.
+ */
+export function textoDaMedida(quantidade: number, nomeDaMedida: string): string {
+  const q = Math.round(quantidade * 100) / 100;
+  const numero = String(q).replace(".", ",");
+  if (q <= 1) return `${numero} ${nomeDaMedida}`;
+  const palavras = nomeDaMedida.split(" ");
+  const plural = palavras.map((p, i) => (palavras[i - 1] === "de" ? p : (PLURAL[p.toLowerCase()] ?? p)));
+  return `${numero} ${plural.join(" ")}`;
+}
+
+/** Quantidade em medida caseira (ou em gramas, se `medida` for g): gramas, texto e o desenho. */
+export function comMedida(item: ItemProtocolo, quantidade: number, medida: { nome: string; gramas: number }): ItemProtocolo {
+  if (!item.calculo) return item;
+  if (medida.nome === "g" || medida.gramas === 1) {
+    const resto = { ...item.calculo, gramas: quantidade };
+    delete resto.medida;
+    delete resto.quantidade;
+    return { ...item, medida: undefined, quantidade: quantidadeDosGramas(quantidade), calculo: resto };
+  }
+  const gramas = Math.round(quantidade * medida.gramas * 10) / 10;
+  const texto = textoDaMedida(quantidade, medida.nome);
+  const desenho = medidaDoTexto(texto) ?? desenhoDaPeca(texto);
+  return {
+    ...item,
+    quantidade: `${texto} (${quantidadeDosGramas(gramas).replace("g", " g")})`,
+    medida: desenho ?? undefined,
+    calculo: { ...item.calculo, gramas, medida: { ...medida }, quantidade },
+  };
+}
+
+// Fatia, unidade, filé e pedaço também têm desenho. No texto livre eles
+// não viram desenho (medidaDoTexto), mas aqui a medida veio da tabela de
+// medidas, então não há dúvida do que é.
+const PECAS: [RegExp, Utensilio][] = [
+  [/^fatias?$/, "fatia"],
+  [/^unidades?$/, "unidade"],
+  [/^fil[eé]s?$/, "file"],
+  [/^peda[cç]os?$/, "pedaco"],
+];
+function desenhoDaPeca(texto: string): MedidaCaseira | null {
+  const palavra = (texto.split(" ")[1] ?? "").toLowerCase();
+  const achado = PECAS.find(([re]) => re.test(palavra));
+  return achado ? { utensilio: achado[1], texto } : null;
+}
+
+/** As trocas escritas à mão: as antigas do item viram "escritas" na primeira vez. */
+export function trocasEscritasDe(item: ItemProtocolo): string[] {
+  if (!item.calculo) return item.substituicoes;
+  return item.calculo.trocasEscritas ?? (item.calculo.trocas ? [] : item.substituicoes);
+}
+
+/** Quanto da troca equivale ao item, pelo critério (mesma conta das trocas do Cálculos). */
+export function gramasDaTroca(item: ItemProtocolo, troca: TrocaDaTabela, valor: ValorPorCem): number | null {
+  if (!item.calculo) return null;
+  const criterio = item.calculo.igualarPor ?? "energia_kcal";
+  const doPrincipal = valor(item.calculo.codigo, criterio);
+  if (doPrincipal === null) return null;
+  const r = porcaoEquivalente((doPrincipal * item.calculo.gramas) / 100, valor(troca.codigo, criterio), MEDIDA_GRAMA) as
+    | { quantidade: number; gramas: number }
+    | null;
+  return r ? r.gramas : null;
+}
+
+/** O que a paciente lê em "pode trocar por": as calculadas, depois as escritas. */
+export function substituicoesDoItem(item: ItemProtocolo, valor: ValorPorCem): string[] {
+  if (!item.calculo) return item.substituicoes;
+  const calculadas = (item.calculo.trocas ?? []).map((t) => {
+    const g = gramasDaTroca(item, t, valor);
+    return g === null ? t.nome : `${t.nome} - ${quantidadeDosGramas(g)}`;
+  });
+  return [...calculadas, ...trocasEscritasDe(item)];
 }
