@@ -24,17 +24,22 @@ import { EditorDaMedidaCaseira } from "./EditorDaMedidaCaseira";
 import { ColinhaDeMedidas } from "./ColinhaDeMedidas";
 import { Modal } from "./componentes/Modal";
 import { Busca } from "@/central/calculos/Busca";
-import { alimentoPorId, base as baseDaTabela, etiquetaDaFonte, valorDe } from "@/central/calculos/tabela";
+import { alimentoPorId, base as baseDaTabela, etiquetaDaFonte, medidasComAGuardada, valorDe } from "@/central/calculos/tabela";
 import {
-  comGramas,
+  comMedida,
+  gramasDaTroca,
   itemDaTabela,
   macrosDoItem,
   somarMacros,
+  substituicoesDoItem,
   temCalculo,
+  trocasEscritasDe,
   totalDoDia,
   type Macros,
   type PorCem,
+  type ValorPorCem,
 } from "@/central/utils/calculoDoProtocolo";
+import { CRITERIOS } from "@/central/calculos/motor/dieta.mjs";
 import { fichaDaPaciente, fichasParaConferir, guardarFichaDaPaciente, refeicoesDaFicha } from "./fichaDoProtocolo";
 import { divergencias, gramasEmTexto, porcentagem, type Divergencia } from "@/central/utils/divergenciaDoCalculo";
 import { numeroDeTexto, textoDeNumero } from "@/central/utils/numero";
@@ -956,8 +961,15 @@ function BlocoDaRefeicao({
 
           {opcao.itens.length > 0 && <CabecalhoDosItens />}
           {opcao.itens.map((item, iItem) => {
-            const mudarItem = (novo: ItemProtocolo) =>
-              trocarOpcao(iOpcao, { ...opcao, itens: opcao.itens.map((x, j) => (j === iItem ? novo : x)) });
+            // Mudou o alimento, os gramas ou as trocas: o "pode trocar por"
+            // que ela lê é refeito na hora (as trocas acompanham os gramas).
+            const mudarItem = (novo: ItemProtocolo) => {
+              const pronto =
+                tabelaPronta && novo.calculo && !novo.escolhaUm
+                  ? { ...novo, substituicoes: substituicoesDoItem(novo, valorPorCem) }
+                  : novo;
+              trocarOpcao(iOpcao, { ...opcao, itens: opcao.itens.map((x, j) => (j === iItem ? pronto : x)) });
+            };
             const chaveDoItem = `${iOpcao}-${iItem}`;
             const aberto = detalhes.has(chaveDoItem);
             return (
@@ -1001,6 +1013,9 @@ function BlocoDaRefeicao({
                     }
                   />
                 )}
+                {item.calculo && !item.escolhaUm ? (
+                  <TrocasCalculadas item={item} tabelaPronta={tabelaPronta} aoMudar={mudarItem} />
+                ) : (
                 <Campo
                   rotulo={item.escolhaUm ? "Opções do grupo" : "Substituições"}
                   dica={item.escolhaUm ? "Uma por linha, com a quantidade: “Arroz cozido - 130g”." : "Uma por linha. Pode não ter nenhuma."}
@@ -1036,6 +1051,7 @@ function BlocoDaRefeicao({
                     </label>
                   )}
                 </Campo>
+                )}
                 <Campo rotulo="Link do produto" dica="Cole a URL de compra ou referencia. Fica clicavel para a paciente.">
                   <Texto
                     valor={item.link ?? ""}
@@ -1242,6 +1258,175 @@ function valoresPorCem(codigo: string): Macros | null {
   };
 }
 
+/** Valor por 100 g de qualquer chave da tabela (a mesma conta das trocas do Cálculos). */
+const valorPorCem: ValorPorCem = (codigo, chave) => valorDe(alimentoPorId(codigo), chave);
+
+const ROTULO_DO_CRITERIO: Record<string, string> = {
+  energia_kcal: "Calorias",
+  proteina: "Proteína",
+  carboidrato: "Carboidrato",
+  lipideos: "Gordura",
+};
+
+/**
+ * Quantidade de um alimento da tabela: em gramas ou em medida caseira
+ * (as mesmas medidas do Cálculos). Em medida, os gramas saem sozinhos e a
+ * conta usa os gramas; a paciente lê "3 colheres de servir cheias (135 g)".
+ */
+function QuantidadeDaTabela({
+  item,
+  tabelaPronta,
+  aoMudar,
+}: {
+  item: ItemProtocolo;
+  tabelaPronta: boolean;
+  aoMudar: (novo: ItemProtocolo) => void;
+}) {
+  const c = item.calculo!;
+  const grama = { nome: "g", gramas: 1 };
+  const atual = c.medida ?? grama;
+  const medidas = tabelaPronta ? medidasComAGuardada(c.codigo, c.medida) : c.medida ? [grama, c.medida] : [grama];
+  const quantidade = c.medida ? (c.quantidade ?? c.gramas / c.medida.gramas) : c.gramas;
+  return (
+    <span className="c-pc-qtd-medida">
+      <NumeroDecimal valor={quantidade} aoMudar={(v) => aoMudar(comMedida(item, v ?? 0, atual))} />
+      <select
+        className="c-select"
+        aria-label="Medida"
+        value={atual.nome}
+        onChange={(e) => {
+          const m = medidas.find((x) => x.nome === e.target.value);
+          if (!m) return;
+          // Troca de medida sem mudar o tamanho: 150 g viram 3,5 colheres, não 150 colheres.
+          const nova = m.nome === "g" ? Math.round(c.gramas) : Math.max(0.5, Math.round((c.gramas / m.gramas) * 2) / 2);
+          aoMudar(comMedida(item, nova, { nome: m.nome, gramas: m.gramas }));
+        }}
+      >
+        {medidas.map((m) => (
+          <option key={m.nome} value={m.nome}>
+            {m.nome}
+          </option>
+        ))}
+      </select>
+      {c.medida && <span className="c-pc-igual">= {gramasDeMedida(c.gramas)} g</span>}
+    </span>
+  );
+}
+
+const gramasDeMedida = (g: number) => g.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
+/**
+ * As trocas de um alimento da tabela: escolhidas na tabela e calculadas
+ * pelo critério (calorias, proteína, carboidrato ou gordura), com o nome
+ * que ela vê. Mudou os gramas do principal, elas acompanham. As escritas à
+ * mão continuam, sem cálculo, embaixo.
+ */
+function TrocasCalculadas({
+  item,
+  tabelaPronta,
+  aoMudar,
+}: {
+  item: ItemProtocolo;
+  tabelaPronta: boolean;
+  aoMudar: (novo: ItemProtocolo) => void;
+}) {
+  const calculo = item.calculo!;
+  const trocas = calculo.trocas ?? [];
+  const escritas = trocasEscritasDe(item);
+  const criterio = calculo.igualarPor ?? "energia_kcal";
+  const mudar = (parte: Partial<NonNullable<ItemProtocolo["calculo"]>>) =>
+    aoMudar({ ...item, calculo: { ...calculo, trocas, trocasEscritas: escritas, ...parte } });
+  return (
+    <div className="c-campo c-pc-trocas-calc">
+      <span className="c-rotulo">Trocas calculadas</span>
+      <label className="c-pc-igualar">
+        <span>Igualar por</span>
+        <select className="c-select" value={criterio} onChange={(e) => mudar({ igualarPor: e.target.value })}>
+          {Object.keys(CRITERIOS).map((k) => (
+            <option key={k} value={k}>
+              {ROTULO_DO_CRITERIO[k] ?? k}
+            </option>
+          ))}
+        </select>
+      </label>
+      {trocas.length > 0 && (
+        <div className="c-pc-troca-lista">
+          <div className="c-pc-troca c-pc-troca-cabecalho" aria-hidden="true">
+            <span>Alimento da tabela</span>
+            <span>Nome que ela vê</span>
+            <span className="c-pc-n">Quantidade</span>
+            <span className="c-pc-n">kcal</span>
+            <span />
+          </div>
+          {trocas.map((t, i) => {
+            const g = tabelaPronta ? gramasDaTroca(item, t, valorPorCem) : null;
+            const kcalPor100 = tabelaPronta ? valorPorCem(t.codigo, "energia_kcal") : null;
+            const kcal = g !== null && kcalPor100 !== null ? (kcalPor100 * g) / 100 : null;
+            const fonte = alimentoPorId(t.codigo)?.fonte;
+            return (
+              <div className="c-pc-troca" key={`${t.codigo}-${i}`}>
+                <span className="c-pc-origem">
+                  {t.nomeTabela}
+                  {fonte && <i>{etiquetaDaFonte(fonte)}</i>}
+                </span>
+                <input
+                  className="c-input"
+                  type="text"
+                  value={t.nome}
+                  aria-label="Nome que ela vê"
+                  onChange={(e) => mudar({ trocas: trocas.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)) })}
+                />
+                <span className="c-pc-n" data-rotulo="Quantidade">
+                  {tabelaPronta ? (g === null ? "sem dado" : `${gramasDeMedida(g)} g`) : "…"}
+                </span>
+                <span className="c-pc-n" data-rotulo="kcal">{kcalEmTexto(kcal)}</span>
+                <button
+                  type="button"
+                  className="c-link"
+                  onClick={() => mudar({ trocas: trocas.filter((_, j) => j !== i) })}
+                >
+                  Remover
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="c-pc-busca">
+        {tabelaPronta ? (
+          <Busca
+            placeholder="Acrescentar troca da tabela…"
+            aoEscolher={(a) => mudar({ trocas: [...trocas, { codigo: a.id, nomeTabela: a.nome, nome: a.nome }] })}
+          />
+        ) : (
+          <span className="c-dica">Carregando a tabela de alimentos…</span>
+        )}
+      </div>
+      <span className="c-dica">
+        A quantidade sai sozinha e acompanha: mudou os gramas do alimento, as trocas mudam junto. Arredonda de 5 em 5 g.
+      </span>
+      <Campo rotulo="Outras trocas (texto, sem cálculo)" dica="Uma por linha: “Macarrão - 130g”. Pode não ter nenhuma.">
+        <AreaDeLinhas
+          valor={escritas}
+          linhas={2}
+          placeholder={"Tapioca - 70g\nPão francês - 1 unidade"}
+          aoMudar={(lista) => mudar({ trocasEscritas: lista })}
+        />
+      </Campo>
+      {(item.escolhaUm || item.substituicoes.filter((t) => t.trim()).length >= 2) && (
+        <label className="c-check c-escolha-marcar">
+          <input
+            type="checkbox"
+            checked={item.escolhaUm === true}
+            onChange={(ev) => aoMudar({ ...item, escolhaUm: ev.target.checked || undefined })}
+          />
+          <span>Ela escolhe uma da lista (“escolha 1”)</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
 function alternarChave(conjunto: ReadonlySet<string>, chave: string): ReadonlySet<string> {
   const novo = new Set(conjunto);
   if (novo.has(chave)) novo.delete(chave);
@@ -1322,13 +1507,7 @@ function LinhaDoItem({
         {item.escolhaUm ? (
           <span className="c-pc-traco">—</span>
         ) : item.calculo ? (
-          <>
-            <NumeroDecimal
-              valor={item.calculo.gramas}
-              aoMudar={(g) => aoMudar(comGramas(item, g ?? 0))}
-            />
-            <span>g</span>
-          </>
+          <QuantidadeDaTabela item={item} tabelaPronta={tabelaPronta} aoMudar={aoMudar} />
         ) : (
           <input
             className="c-input"

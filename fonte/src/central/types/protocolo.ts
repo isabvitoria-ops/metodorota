@@ -49,7 +49,27 @@ export interface ItemProtocolo {
 export interface CalculoDoItem {
   codigo: string;
   nomeTabela: string;
+  /** Os gramas de verdade: com medida caseira, quantidade × gramas da medida. */
   gramas: number;
+  /**
+   * Medida caseira escolhida (etapa 2): "colher de servir cheia" de 45 g e
+   * a quantidade (3). Sem isto, a quantidade é em gramas.
+   */
+  medida?: { nome: string; gramas: number };
+  quantidade?: number;
+  /** Trocas da tabela, com a quantidade equivalente calculada (etapa 2). */
+  trocas?: TrocaDaTabela[];
+  /** Pelo que as trocas se igualam: energia_kcal (padrão), proteina, carboidrato, lipideos. */
+  igualarPor?: string;
+  /** Trocas escritas à mão, sem cálculo ("qualquer fruta da estação"). */
+  trocasEscritas?: string[];
+}
+
+export interface TrocaDaTabela {
+  codigo: string;
+  nomeTabela: string;
+  /** O nome que ela vê ("Batata doce cozida"). */
+  nome: string;
 }
 
 /** Os utensílios que têm desenho (ver components/Utensilios.tsx). */

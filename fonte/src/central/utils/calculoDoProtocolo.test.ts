@@ -50,3 +50,39 @@ test("o total do dia soma só a primeira opção de cada refeição", () => {
   };
   assert.equal(Math.round(totalDoDia(conteudo, porCem).kcal!), 287); // 128 + 159
 });
+
+test("etapa 2: medida caseira no plural, com os gramas e o desenho do utensílio", async () => {
+  const { comMedida, textoDaMedida } = await import("./calculoDoProtocolo.ts");
+  assert.equal(textoDaMedida(3, "colher de servir cheia"), "3 colheres de servir cheias");
+  assert.equal(textoDaMedida(1, "concha média cheia"), "1 concha média cheia");
+  assert.equal(textoDaMedida(1.5, "filé grande"), "1,5 filés grandes");
+  const arroz = comMedida(itemDaTabela("taco:3", "Arroz, tipo 1, cozido"), 3, { nome: "colher de servir cheia", gramas: 45 });
+  assert.equal(arroz.calculo!.gramas, 135);
+  assert.equal(arroz.quantidade, "3 colheres de servir cheias (135 g)");
+  assert.deepEqual(arroz.medida, { utensilio: "colher_servir", texto: "3 colheres de servir", nivel: "cheia" });
+  const frango = comMedida(itemDaTabela("taco:410", "Frango, peito, sem pele, grelhado"), 1, { nome: "filé grande", gramas: 120 });
+  assert.equal(frango.quantidade, "1 filé grande (120 g)");
+  assert.deepEqual(frango.medida, { utensilio: "file", texto: "1 filé grande" });
+  // De volta para gramas: some a medida e o desenho.
+  const g = comMedida(arroz, 150, { nome: "g", gramas: 1 });
+  assert.equal(g.calculo!.medida, undefined);
+  assert.equal(g.medida, undefined);
+  assert.equal(g.quantidade, "150g");
+});
+
+test("etapa 2: trocas calculadas pelo critério, e as escritas à mão continuam", async () => {
+  const { substituicoesDoItem, trocasEscritasDe } = await import("./calculoDoProtocolo.ts");
+  const valor = (codigo: string, chave: string) => {
+    const t: Record<string, Record<string, number>> = { "taco:3": { energia_kcal: 128 }, "taco:88": { energia_kcal: 77 } };
+    return t[codigo]?.[chave] ?? null;
+  };
+  const arroz = {
+    ...itemDaTabela("taco:3", "Arroz", 150),
+    substituicoes: ["Macarrão - 130g"],
+  };
+  // Item da etapa 1 com troca escrita: ela vira "escrita" e não se perde.
+  assert.deepEqual(trocasEscritasDe(arroz), ["Macarrão - 130g"]);
+  const comTroca = { ...arroz, calculo: { ...arroz.calculo!, trocas: [{ codigo: "taco:88", nomeTabela: "Batata, doce, cozida", nome: "Batata doce cozida" }], trocasEscritas: ["Macarrão - 130g"] } };
+  // 150 g × 128 kcal/100 g = 192 kcal → 192 ÷ 0,77 = 249 g → arredonda de 5 em 5 → 250 g.
+  assert.deepEqual(substituicoesDoItem(comTroca, valor), ["Batata doce cozida - 250g", "Macarrão - 130g"]);
+});

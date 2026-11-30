@@ -12,7 +12,9 @@ const ehColher = (u: Utensilio) => COLHERES.includes(u);
 
 export function LinhaDaMedida({ medida }: { medida: Medida }) {
   const [explicar, definirExplicar] = useState<Utensilio | null>(null);
-  const nivel = medida.nivel ? (medida.nivel === "rasa" ? " rasa" : " cheia") : "";
+  // "3 colheres de servir cheias": no plural quando a quantidade passa de 1.
+  const varias = Number((/^\s*(\d+(?:[.,]\d+)?)/.exec(medida.texto)?.[1] ?? "1").replace(",", ".")) > 1;
+  const nivel = medida.nivel ? ` ${medida.nivel}${varias ? "s" : ""}` : "";
   return (
     <>
       {medida.ou ? (
