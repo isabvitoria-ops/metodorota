@@ -498,18 +498,8 @@ function EditorDoProtocolo({
         </div>
       )}
 
-      <p className="c-dica" aria-live="polite" style={{ minHeight: 18 }}>
-        {guardando === "salvando" && "Guardando…"}
-        {guardando === "salvo" && "Rascunho guardado. A paciente ainda não vê."}
-      </p>
-
-      {publicado && (
-        <p className="c-dica">
-          No ar: versão {publicado.versao}
-          {publicado.publicadoEm ? `, de ${dataBonita(publicado.publicadoEm.slice(0, 10))}` : ""}.
-          {ficha?.rascunho ? " Há um rascunho não publicado." : ""}
-        </p>
-      )}
+      {/* "Guardando…", "Rascunho guardado" e "No ar: versão N" moram no
+          resumo do lado ("Para a paciente"): aqui em cima repetiam o mesmo. */}
 
       <Campo rotulo="Título do protocolo">
         <Texto valor={titulo} aoMudar={definirTitulo} placeholder="Protocolo de emagrecimento" />
@@ -1837,7 +1827,9 @@ function ResumoDoPlano({
 
       <section className="c-plano-cartao">
         <h3>Para a paciente</h3>
-        <p className="c-dica">{situacao}</p>
+        <p className="c-dica" aria-live="polite">
+          {situacao}
+        </p>
         <button type="button" className="c-botao c-plano-liberar" disabled={!podeLiberar} onClick={aoLiberar}>
           Liberar para {nome || "a paciente"}
         </button>
@@ -2452,8 +2444,8 @@ function AvaliacoesDaPaciente({ paciente }: { paciente: Paciente }) {
       <p className="c-dica" style={{ marginTop: 0 }}>
         Preencha peso, altura, sexo e as dobras do protocolo — os cálculos aparecem na hora.
         A paciente vê a última avaliação publicada, num atalho dentro do Protocolo dela. A ferramenta
-        completa (dieta, composição corporal, macros e gasto) fica em{" "}
-        <Link to={rotas.adminCalculos}>Cálculos</Link>.
+        completa (fichas antigas, composição corporal, macros e gasto) fica na{" "}
+        <Link to={rotas.adminCalculos}>calculadora completa</Link>.
       </p>
 
       {aviso && (
