@@ -235,3 +235,35 @@ export function metaDaAvaliacao(avaliacoes: { data: string; dados: DadosAvaliaca
   return null;
 }
 
+
+/** Sexo, idade e peso da avaliação mais recente que os tem (para as DRIs e o g/kg). */
+export interface PerfilDaPaciente {
+  sexo: "feminino" | "masculino" | null;
+  idade: number | null;
+  peso: number | null;
+}
+
+export function perfilDaAvaliacao(avaliacoes: { data: string; dados: DadosAvaliacao }[]): PerfilDaPaciente {
+  const ordem = [...avaliacoes].sort((a, b) => b.data.localeCompare(a.data));
+  const primeiro = <T,>(f: (d: DadosAvaliacao) => T | null): T | null => {
+    for (const a of ordem) {
+      const v = f(a.dados);
+      if (v !== null && v !== undefined) return v;
+    }
+    return null;
+  };
+  return { sexo: primeiro((d) => d.sexo), idade: primeiro((d) => d.idade), peso: primeiro((d) => d.peso) };
+}
+
+/**
+ * Os alimentos da tabela que entram no dia, no formato do Cálculos (código +
+ * gramas): a primeira opção de cada refeição, exatamente como o total do
+ * dia (`totalDoDia`). Texto livre fica de fora: não tem alimento da tabela.
+ */
+export function itensDoPlano(conteudo: ConteudoProtocolo): { codigo: string; quantidade: number; medida: { nome: string; gramas: number } }[] {
+  return conteudo.refeicoes.flatMap((r) =>
+    (r.opcoes[0]?.itens ?? [])
+      .filter((i) => i.calculo)
+      .map((i) => ({ codigo: i.calculo!.codigo, quantidade: i.calculo!.gramas, medida: { nome: "g", gramas: 1 } })),
+  );
+}

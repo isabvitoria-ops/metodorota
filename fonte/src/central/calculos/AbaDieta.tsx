@@ -8,7 +8,8 @@ import { useEffect, useState } from "react";
 import { FolhaDeDocumento } from "@/central/components/FolhaDeDocumento";
 import { porGramas, porQuilo } from "./motor/calculos.mjs";
 import { distribuicaoPadronizada } from "./motor/energia.mjs";
-import { MICROS, ROTULO_DA_SITUACAO, referenciaDe, situacao, type Sexo } from "./nutrientes";
+import { type Sexo } from "./nutrientes";
+import { TabelaDeNutrientes } from "./TabelaDeNutrientes";
 import { MEDIDA_GRAMA, gramasDoItem, itensDoDia, normalizarRefeicao, refeicaoNova } from "./motor/dieta.mjs";
 import type { Dieta, Refeicao } from "./estado";
 import { CartaoRefeicao, MACROS, type SugestaoAberta } from "./Refeicao";
@@ -266,16 +267,7 @@ export function AbaDieta({
   // R11: os nutrientes do dia × DRIs, pelo sexo e idade da ficha.
   const sexo: Sexo | null = corpo["c-sexo"] === "masculino" ? "masculino" : corpo["c-sexo"] === "feminino" || !corpo["c-sexo"] ? "feminino" : null;
   const idade = num(corpo["c-idade"]) || null;
-  const comDri = (chave: string) => referenciaDe(chave, sexo, idade);
-  const macrosComDri = [
-    { chave: "proteina", nome: "Proteína", unidade: "g", casas: 1 },
-    { chave: "carboidrato", nome: "Carboidrato total", unidade: "g", casas: 1 },
-    { chave: "fibra_alimentar", nome: "Fibra", unidade: "g", casas: 1 },
-  ];
-  const micros = [...macrosComDri, ...MICROS].map((m) => ({ ...m, ...somaDoNutriente(todos, m.chave), ref: comDri(m.chave) }));
-  const saturadaPct =
-    dist && soma.energia_kcal ? (((somaDoNutriente(todos, "ag_saturados").total ?? 0) * 9) / (soma.energia_kcal as number)) * 100 : null;
-  const algumMicro = micros.some((m) => m.total !== null);
+
   const r = base.resumo;
 
   return (
@@ -357,73 +349,26 @@ export function AbaDieta({
           </p>
         )}
 
-        <details className="c-cx-detalhe" open={algumMicro}>
-          <summary>Nutrientes do dia × recomendações (DRIs)</summary>
-          {idade === null || idade < 19 ? (
-            <p className="c-calc-dica">
+        <TabelaDeNutrientes
+          itens={todos}
+          sexo={sexo}
+          idade={idade}
+          energiaKcal={dist && soma.energia_kcal ? (soma.energia_kcal as number) : null}
+          semPerfil={
+            <>
               Para comparar com as recomendações, preencha o <strong>sexo</strong> e a <strong>idade</strong> (19 anos ou mais) na aba Composição
               corporal desta ficha.
-            </p>
-          ) : (
-            <p className="c-calc-dica">
-              Referências para {sexo === "masculino" ? "homem" : "mulher"} de {idade} anos (NASEM; sódio e potássio 2019; cálcio e vitamina D 2011).
-              Gestantes e lactantes têm valores próprios, que não estão aqui.
-            </p>
-          )}
-          {todos.length === 0 ? (
-            <p className="c-calc-dica">Monte as refeições para ver os micronutrientes.</p>
-          ) : (
-            <>
-              <div className="c-calc-rolagem">
-                <table className="c-calc-macros-tabela c-cx-micros">
-                  <thead>
-                    <tr>
-                      <th scope="col">Nutriente</th>
-                      <th scope="col">No dia</th>
-                      <th scope="col">Recomendado</th>
-                      <th scope="col">Limite (UL)</th>
-                      <th scope="col">% atingido</th>
-                      <th scope="col">Com o dado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {micros.map((m) => {
-                      const st = situacao(m.total, m.ref);
-                      const comDado = todos.length - m.faltando - m.tracos;
-                      return (
-                        <tr key={m.chave} className={st ? `c-dri-${st}` : undefined}>
-                          <th scope="row">{m.nome}</th>
-                          <td>
-                            {m.total === null ? (m.tracos ? "Tr" : "—") : `${mostrar(m.total, m.casas)} ${m.unidade}`}
-                            {m.faltando ? " *" : ""}
-                          </td>
-                          <td>{m.ref?.recomendado != null ? `${mostrar(m.ref.recomendado, m.ref.recomendado % 1 ? 1 : 0)} ${m.unidade} (${m.ref.tipo})` : "—"}</td>
-                          <td>{m.ref?.limiteRotulo ?? (m.chave === "ag_saturados" ? "< 10% da energia" : m.chave === "colesterol" ? "o menor possível" : "—")}</td>
-                          <td>
-                            {m.chave === "ag_saturados" && saturadaPct !== null
-                              ? `${mostrar(saturadaPct, 0)}% da energia${saturadaPct >= 10 ? " · acima" : ""}`
-                              : m.total !== null && m.ref?.recomendado
-                                ? `${mostrar((m.total / m.ref.recomendado) * 100, 0)}%${st ? ` · ${ROTULO_DA_SITUACAO[st]}` : ""}`
-                                : st === "acima-do-limite"
-                                  ? ROTULO_DA_SITUACAO[st]
-                                  : "—"}
-                          </td>
-                          <td>{todos.length ? `${comDado} de ${todos.length}` : "—"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <p className="c-calc-dica" style={{ marginTop: 8 }}>
-                Os mesmos dados das tabelas, somados com a mesma regra: o que a tabela não traz não entra como zero (*), e “com o
-                dado” diz em quantos alimentos ele existe. O IBGE só traz os macros; a USDA traz sódio, potássio, cálcio, ferro,
-                magnésio, zinco, vitamina C e colesterol. Selênio, folato, B12 e vitaminas D e E a TACO não tem: aparecem com a TBCA
-                carregada (seção 5).
-              </p>
             </>
-          )}
-        </details>
+          }
+          nota={
+            <>
+              Os mesmos dados das tabelas, somados com a mesma regra: o que a tabela não traz não entra como zero (*), e “com o
+              dado” diz em quantos alimentos ele existe. O IBGE só traz os macros; a USDA traz sódio, potássio, cálcio, ferro,
+              magnésio, zinco, vitamina C e colesterol. Selênio, folato, B12 e vitaminas D e E a TACO não tem: aparecem com a TBCA
+              carregada (seção 5).
+            </>
+          }
+        />
 
         <div className="c-cx-linha" style={{ marginTop: 14 }}>
           <button
