@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Paciente } from "@/central/types";
 import type {
   AvaliacaoFisica,
@@ -23,6 +23,18 @@ import { AreaDeLinhas, AreaTexto, Campo, NumeroDecimal, Selecao, Texto } from ".
 import { EditorDaMedidaCaseira } from "./EditorDaMedidaCaseira";
 import { ColinhaDeMedidas } from "./ColinhaDeMedidas";
 import { Modal } from "./componentes/Modal";
+import { Busca } from "@/central/calculos/Busca";
+import { alimentoPorId, base as baseDaTabela, etiquetaDaFonte, valorDe } from "@/central/calculos/tabela";
+import {
+  comGramas,
+  itemDaTabela,
+  macrosDoItem,
+  somarMacros,
+  temCalculo,
+  totalDoDia,
+  type Macros,
+  type PorCem,
+} from "@/central/utils/calculoDoProtocolo";
 import { fichaDaPaciente, fichasParaConferir, guardarFichaDaPaciente, refeicoesDaFicha } from "./fichaDoProtocolo";
 import { divergencias, gramasEmTexto, porcentagem, type Divergencia } from "@/central/utils/divergenciaDoCalculo";
 import { numeroDeTexto, textoDeNumero } from "@/central/utils/numero";
@@ -240,6 +252,22 @@ function EditorDoProtocolo({
   // Se não carregarem, o editor continua: só some a escolha de receita.
   const [receitas, definirReceitas] = useState<ReceitaDaNutri[]>([]);
 
+  // A tabela de alimentos do Cálculos (etapa 1, 30/11/2026): o protocolo
+  // calcula. Sem ela, o editor continua funcionando com texto livre.
+  const [tabelaPronta, definirTabelaPronta] = useState(false);
+  const [erroDaTabela, definirErroDaTabela] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    baseDaTabela
+      .carregar()
+      .then(() => vivo && definirTabelaPronta(true))
+      .catch(() => vivo && definirErroDaTabela("Não consegui carregar a tabela de alimentos. Recarregue a página; o texto livre continua funcionando."));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const porCem = useCallback<PorCem>((codigo) => (tabelaPronta ? valoresPorCem(codigo) : null), [tabelaPronta]);
+
   // Conferir com a ficha do Cálculos (30/11/2026): só ela vê o aviso.
   const fichas = useMemo(() => fichasParaConferir(), []);
   const [fichaId, definirFichaId] = useState(() => fichaDaPaciente(paciente.id, paciente.nome, fichas));
@@ -362,9 +390,10 @@ function EditorDoProtocolo({
       ...conteudo,
       refeicoes: [
         ...conteudo.refeicoes,
-        // Já nasce com uma linha em branco: sem isso ela acrescenta a
-        // refeição e precisa de um segundo clique só para começar a escrever.
-        { nome: limpo, opcoes: [{ rotulo: "", itens: [itemVazio()], notas: [] }] },
+        // Nasce sem alimento: o primeiro gesto agora é digitar na busca da
+        // tabela, logo abaixo (etapa 1). Antes nascia com uma linha em branco
+        // de texto, que sobrava vazia quando o alimento vinha da tabela.
+        { nome: limpo, opcoes: [{ rotulo: "", itens: [], notas: [] }] },
       ],
     });
     definirAviso(null);
@@ -485,6 +514,8 @@ function EditorDoProtocolo({
         </p>
       )}
 
+      {temCalculo(conteudo) && <TotalDoDia conteudo={conteudo} porCem={porCem} />}
+
       {fichas.length > 0 && conteudo.refeicoes.length > 0 && (
         <div className="c-conferir-ficha">
           <Campo
@@ -551,6 +582,9 @@ function EditorDoProtocolo({
           ultima={iRefeicao === conteudo.refeicoes.length - 1}
           recolhida={recolhidas.has(iRefeicao)}
           avisos={avisos.filter((a) => a.refeicao === iRefeicao)}
+          porCem={porCem}
+          tabelaPronta={tabelaPronta}
+          erroDaTabela={erroDaTabela}
           aoRecolher={() => definirRecolhidas(alternar(recolhidas, iRefeicao))}
           aoTrocar={(nova) => definirConteudo(trocarRefeicao(conteudo, iRefeicao, nova))}
           aoDuplicar={() => {
@@ -801,6 +835,9 @@ function BlocoDaRefeicao({
   ultima,
   recolhida,
   avisos = [],
+  porCem,
+  tabelaPronta,
+  erroDaTabela,
   aoRecolher,
   aoTrocar,
   aoDuplicar,
@@ -809,6 +846,9 @@ function BlocoDaRefeicao({
 }: {
   /** O que não bate com a ficha do Cálculos, nesta refeição. */
   avisos?: Divergencia[];
+  porCem: PorCem;
+  tabelaPronta: boolean;
+  erroDaTabela: string | null;
   refeicao: RefeicaoProtocolo;
   grupos: GrupoDoProtocolo[];
   receitas: ReceitaDaNutri[];
@@ -823,6 +863,9 @@ function BlocoDaRefeicao({
   aoRemover: () => void;
   aoMover: (passo: -1 | 1) => void;
 }) {
+  // Quais alimentos estão com os detalhes abertos (trocas, link, foto, medida).
+  const [detalhes, definirDetalhes] = useState<ReadonlySet<string>>(new Set<string>());
+
   function trocarOpcao(iOpcao: number, nova: OpcaoProtocolo) {
     aoTrocar({ ...refeicao, opcoes: refeicao.opcoes.map((o, j) => (j === iOpcao ? nova : o)) });
   }
@@ -911,49 +954,41 @@ function BlocoDaRefeicao({
             </div>
           )}
 
-          {opcao.itens.map((item, iItem) => (
-            <div key={iItem} className={`c-linha-item${item.escolhaUm ? " c-linha-escolha" : ""}`}>
+          {opcao.itens.length > 0 && <CabecalhoDosItens />}
+          {opcao.itens.map((item, iItem) => {
+            const mudarItem = (novo: ItemProtocolo) =>
+              trocarOpcao(iOpcao, { ...opcao, itens: opcao.itens.map((x, j) => (j === iItem ? novo : x)) });
+            const chaveDoItem = `${iOpcao}-${iItem}`;
+            const aberto = detalhes.has(chaveDoItem);
+            return (
+            <Fragment key={iItem}>
+            <LinhaDoItem
+              item={item}
+              porCem={porCem}
+              tabelaPronta={tabelaPronta}
+              aberto={aberto}
+              aoAlternar={() => definirDetalhes(alternarChave(detalhes, chaveDoItem))}
+              aoMudar={mudarItem}
+            />
+            {avisos
+              .filter((a) => a.opcao === iOpcao && a.item === iItem)
+              .map((a) => (
+                <span key="aviso" className="c-aviso-ficha" role="status">
+                  Aqui <b>{gramasEmTexto(a.noTexto)}</b> · na ficha do Cálculos <b>{gramasEmTexto(a.naFicha)}</b>. Diferença de{" "}
+                  {porcentagem(a.diferenca)}.
+                </span>
+              ))}
+            {!aberto && item.substituicoes.some((t) => t.trim()) && !item.escolhaUm && (
+              <p className="c-pc-trocas">Trocas: {item.substituicoes.filter((t) => t.trim()).join(" · ")}</p>
+            )}
+            {aberto && (
+            <div className={`c-linha-item c-pc-detalhes${item.escolhaUm ? " c-linha-escolha" : ""}`}>
               {item.escolhaUm && (
                 <p className="c-escolha-etiqueta">
                   <strong>Grupo · ela vê “escolha 1”</strong> — escolhe uma das opções da lista
                 </p>
               )}
               <div className="c-duas-colunas">
-                <Campo rotulo="Alimento">
-                  <Texto
-                    valor={item.alimento}
-                    aoMudar={(v) =>
-                      trocarOpcao(iOpcao, {
-                        ...opcao,
-                        itens: opcao.itens.map((x, j) => (j === iItem ? { ...x, alimento: v } : x)),
-                      })
-                    }
-                  />
-                </Campo>
-                {!item.escolhaUm && (
-                <Campo rotulo="Quantidade">
-                  <Texto
-                    valor={item.quantidade}
-                    aoMudar={(v) =>
-                      trocarOpcao(iOpcao, {
-                        ...opcao,
-                        itens: opcao.itens.map((x, j) =>
-                          j === iItem ? { ...x, quantidade: v } : x,
-                        ),
-                      })
-                    }
-                    placeholder="3 fatias - 75g"
-                  />
-                  {avisos
-                    .filter((a) => a.opcao === iOpcao && a.item === iItem)
-                    .map((a) => (
-                      <span key="aviso" className="c-aviso-ficha" role="status">
-                        Aqui <b>{gramasEmTexto(a.noTexto)}</b> · na ficha do Cálculos <b>{gramasEmTexto(a.naFicha)}</b>. Diferença de{" "}
-                        {porcentagem(a.diferenca)}.
-                      </span>
-                    ))}
-                </Campo>
-                )}
                 {caseiras && !item.escolhaUm && (
                   <EditorDaMedidaCaseira
                     medida={item.medida}
@@ -1041,7 +1076,23 @@ function BlocoDaRefeicao({
                 Remover alimento
               </button>
             </div>
-          ))}
+            )}
+            </Fragment>
+            );
+          })}
+
+          <TotalDaOpcao itens={opcao.itens} porCem={porCem} varias={refeicao.opcoes.length > 1} />
+
+          <div className="c-pc-busca">
+            {tabelaPronta ? (
+              <Busca
+                placeholder="Buscar alimento na tabela (TACO, TBCA, IBGE, seus alimentos)…"
+                aoEscolher={(a) => trocarOpcao(iOpcao, { ...opcao, itens: [...opcao.itens, itemDaTabela(a.id, a.nome)] })}
+              />
+            ) : (
+              <p className="c-dica">{erroDaTabela ?? "Carregando a tabela de alimentos…"}</p>
+            )}
+          </div>
 
           <div className="c-acoes-refeicao" style={{ gap: 16, flexWrap: "wrap" }}>
             <button
@@ -1049,7 +1100,7 @@ function BlocoDaRefeicao({
               className="c-link"
               onClick={() => trocarOpcao(iOpcao, { ...opcao, itens: [...opcao.itens, itemVazio()] })}
             >
-              + Acrescentar alimento
+              + Texto livre (sem cálculo)
             </button>
 
             {grupos.length > 0 && (
@@ -1178,6 +1229,175 @@ function ReceitasDaOpcao({
   );
 }
 
+/** Os valores por 100 g, lidos da tabela já carregada. */
+function valoresPorCem(codigo: string): Macros | null {
+  const a = alimentoPorId(codigo);
+  if (!a) return null;
+  return {
+    kcal: valorDe(a, "energia_kcal"),
+    proteina: valorDe(a, "proteina"),
+    carboidrato: valorDe(a, "carboidrato"),
+    gordura: valorDe(a, "lipideos"),
+  };
+}
+
+function alternarChave(conjunto: ReadonlySet<string>, chave: string): ReadonlySet<string> {
+  const novo = new Set(conjunto);
+  if (novo.has(chave)) novo.delete(chave);
+  else novo.add(chave);
+  return novo;
+}
+
+const kcalEmTexto = (v: number | null | undefined) =>
+  v === null || v === undefined ? "—" : Math.round(v).toLocaleString("pt-BR");
+const gramasDeMacro = (v: number | null | undefined) =>
+  v === null || v === undefined ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function CabecalhoDosItens() {
+  return (
+    <div className="c-pc-linha c-pc-cabecalho" aria-hidden="true">
+      <span>Alimento da tabela</span>
+      <span>Nome que ela vê</span>
+      <span>Quantidade</span>
+      <span className="c-pc-n">kcal</span>
+      <span className="c-pc-n">Prot.</span>
+      <span className="c-pc-n">Carb.</span>
+      <span className="c-pc-n">Gord.</span>
+      <span />
+    </div>
+  );
+}
+
+/**
+ * Uma linha da refeição: de onde vem o alimento, o nome que ela vê, a
+ * quantidade e, se for da tabela, calorias e macros na hora. Trocas, link,
+ * foto e medida caseira ficam em "Detalhes", como estavam no cartão.
+ */
+function LinhaDoItem({
+  item,
+  porCem,
+  tabelaPronta,
+  aberto,
+  aoAlternar,
+  aoMudar,
+}: {
+  item: ItemProtocolo;
+  porCem: PorCem;
+  tabelaPronta: boolean;
+  aberto: boolean;
+  aoAlternar: () => void;
+  aoMudar: (novo: ItemProtocolo) => void;
+}) {
+  const m = macrosDoItem(item, porCem);
+  const fonte = item.calculo ? alimentoPorId(item.calculo.codigo)?.fonte : undefined;
+  // Da tabela, mas o alimento não está aqui (um alimento dela, guardado em outro navegador).
+  const foraDaTabela = !!item.calculo && tabelaPronta && !m;
+  const valor = (v: string) => (item.calculo ? (foraDaTabela ? "?" : tabelaPronta ? v : "…") : "—");
+  return (
+    <div className={`c-pc-linha${item.calculo ? "" : " c-pc-livre"}`}>
+      <span className="c-pc-origem">
+        {item.calculo ? (
+          <>
+            {item.calculo.nomeTabela}
+            {fonte && <i>{etiquetaDaFonte(fonte)}</i>}
+          </>
+        ) : item.escolhaUm ? (
+          <em>Grupo · escolha 1</em>
+        ) : (
+          <em>Texto livre · sem cálculo</em>
+        )}
+      </span>
+      <label className="c-pc-campo">
+        <span className="c-so-leitor">Nome que ela vê</span>
+        <input
+          className="c-input"
+          type="text"
+          value={item.alimento}
+          placeholder="Nome que ela vê"
+          onChange={(e) => aoMudar({ ...item, alimento: e.target.value })}
+        />
+      </label>
+      <span className="c-pc-qtd">
+        {item.escolhaUm ? (
+          <span className="c-pc-traco">—</span>
+        ) : item.calculo ? (
+          <>
+            <NumeroDecimal
+              valor={item.calculo.gramas}
+              aoMudar={(g) => aoMudar(comGramas(item, g ?? 0))}
+            />
+            <span>g</span>
+          </>
+        ) : (
+          <input
+            className="c-input"
+            type="text"
+            value={item.quantidade}
+            placeholder="3 fatias - 75g"
+            aria-label="Quantidade"
+            onChange={(e) => aoMudar({ ...item, quantidade: e.target.value })}
+          />
+        )}
+      </span>
+      <span className="c-pc-n" data-rotulo="kcal">{valor(kcalEmTexto(m?.kcal))}</span>
+      <span className="c-pc-n" data-rotulo="Prot.">{valor(gramasDeMacro(m?.proteina))}</span>
+      <span className="c-pc-n" data-rotulo="Carb.">{valor(gramasDeMacro(m?.carboidrato))}</span>
+      <span className="c-pc-n" data-rotulo="Gord.">{valor(gramasDeMacro(m?.gordura))}</span>
+      <button type="button" className="c-link c-pc-mais" aria-expanded={aberto} onClick={aoAlternar}>
+        {aberto ? "Fechar" : "Detalhes"}
+      </button>
+      {foraDaTabela && (
+        <span className="c-pc-fora">
+          Este alimento não está na tabela deste navegador (alimento seu, cadastrado em outro aparelho?). A
+          paciente continua vendo nome e quantidade.
+        </span>
+      )}
+    </div>
+  );
+}
+
+function TotalDaOpcao({ itens, porCem, varias }: { itens: ItemProtocolo[]; porCem: PorCem; varias: boolean }) {
+  if (!itens.some((i) => i.calculo)) return null;
+  const t = somarMacros(itens.map((i) => macrosDoItem(i, porCem)));
+  return (
+    <div className="c-pc-linha c-pc-total">
+      <span>{varias ? "Total desta versão" : "Total da refeição"}</span>
+      <span />
+      <span />
+      <span className="c-pc-n" data-rotulo="kcal">{kcalEmTexto(t.kcal)}</span>
+      <span className="c-pc-n" data-rotulo="Prot.">{gramasDeMacro(t.proteina)}</span>
+      <span className="c-pc-n" data-rotulo="Carb.">{gramasDeMacro(t.carboidrato)}</span>
+      <span className="c-pc-n" data-rotulo="Gord.">{gramasDeMacro(t.gordura)}</span>
+      <span />
+    </div>
+  );
+}
+
+function TotalDoDia({ conteudo, porCem }: { conteudo: ConteudoProtocolo; porCem: PorCem }) {
+  const t = totalDoDia(conteudo, porCem);
+  const temVersoes = conteudo.refeicoes.some((r) => r.opcoes.length > 1);
+  return (
+    <div className="c-pc-dia" role="status">
+      <span className="c-pc-dia-kcal">
+        <small>Total do dia</small>
+        <strong>{kcalEmTexto(t.kcal)} kcal</strong>
+      </span>
+      <span>
+        Proteína <strong>{gramasDeMacro(t.proteina)} g</strong>
+      </span>
+      <span>
+        Carboidrato <strong>{gramasDeMacro(t.carboidrato)} g</strong>
+      </span>
+      <span>
+        Gordura <strong>{gramasDeMacro(t.gordura)} g</strong>
+      </span>
+      <small className="c-pc-dia-nota">
+        Só os alimentos da tabela{temVersoes ? "; nas refeições com versões, conta a primeira" : ""}.
+      </small>
+    </div>
+  );
+}
+
 function itemVazio(): ItemProtocolo {
   return { alimento: "", quantidade: "", substituicoes: [] };
 }
@@ -1281,6 +1501,9 @@ function FotoDoItem({
  */
 function limpar(conteudo: ConteudoProtocolo): ConteudoProtocolo {
   return {
+    // "Usar medidas caseiras" ficava de fora desta limpeza e se perdia ao
+    // salvar (defeito desde 23/11/2026, achado em 30/11/2026).
+    ...(conteudo.medidasCaseiras ? { medidasCaseiras: true } : {}),
     orientacoes: conteudo.orientacoes.filter((o) => o.trim()),
     secoes: conteudo.secoes
       .map((s) => ({ ...s, titulo: s.titulo.trim() }))

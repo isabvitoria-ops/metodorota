@@ -4457,6 +4457,97 @@ textarea.c-campo:focus {
 .c-divergencias strong { color: var(--marca-nanquim); }
 .c-divergencias span { font-size: 14px; color: var(--marca-nanquim); }
 
+/* O protocolo que calcula (juntar Cálculos e Protocolo, etapa 1). Uma
+   linha por alimento: de onde vem, o nome que ela vê, a quantidade e os
+   macros. No celular, a linha vira um cartão. */
+.c-pc-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.35fr) 132px repeat(4, 62px) 70px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.c-pc-cabecalho {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--marca-areia);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--marca-azul-profundo);
+}
+.c-pc-n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--marca-nanquim); }
+.c-pc-origem { min-width: 0; font-size: 13px; line-height: 1.3; color: var(--marca-azul-medio); overflow-wrap: anywhere; }
+.c-pc-origem i {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--marca-gelo);
+  color: var(--marca-nanquim);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.c-pc-origem em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.c-pc-campo { min-width: 0; }
+.c-pc-campo .c-input { width: 100%; }
+.c-pc-qtd { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.c-pc-qtd .c-input { width: 100%; min-width: 0; }
+.c-pc-qtd > span:last-child { color: var(--text-muted); }
+.c-pc-traco { color: var(--text-muted); }
+.c-pc-mais { justify-self: end; font-size: 14px; }
+.c-pc-fora { grid-column: 1 / -1; font-size: 13px; color: var(--marca-cereja); }
+.c-pc-total { border-bottom: 0; font-weight: 700; }
+.c-pc-total > span:first-child { color: var(--marca-azul-profundo); }
+.c-pc-trocas { margin: 2px 0 6px; font-size: 13px; color: var(--text-muted); }
+.c-pc-detalhes { margin: 6px 0 10px; padding: 12px; border: 1px dashed var(--border); border-radius: var(--radius-sm); }
+.c-pc-busca { margin: 12px 0 4px; max-width: 560px; }
+.c-pc-dia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 22px;
+  margin: 10px 0 14px;
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  background: var(--marca-azul-profundo);
+  color: var(--marca-marfim);
+  font-size: 15px;
+}
+.c-pc-dia strong { font-size: 17px; font-weight: 600; }
+.c-pc-dia-kcal small { display: block; font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+.c-pc-dia-kcal strong { font-size: 22px; }
+.c-pc-dia-nota { flex-basis: 100%; font-size: 12.5px; opacity: 0.85; }
+
+@media (max-width: 759px) {
+  .c-pc-cabecalho { display: none; }
+  .c-pc-linha {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "origem origem origem mais"
+      "nome nome nome nome"
+      "qtd qtd qtd qtd"
+      "a b c d";
+    gap: 6px 8px;
+    padding: 12px 0;
+  }
+  .c-pc-origem { grid-area: origem; }
+  .c-pc-campo { grid-area: nome; }
+  .c-pc-qtd { grid-area: qtd; }
+  .c-pc-mais { grid-area: mais; }
+  .c-pc-n[data-rotulo="kcal"] { grid-area: a; }
+  .c-pc-n[data-rotulo="Prot."] { grid-area: b; }
+  .c-pc-n[data-rotulo="Carb."] { grid-area: c; }
+  .c-pc-n[data-rotulo="Gord."] { grid-area: d; }
+  .c-pc-n { text-align: left; font-size: 14px; }
+  .c-pc-n::before { content: attr(data-rotulo) " "; display: block; font-size: 11px; color: var(--text-muted); }
+  .c-pc-total { grid-template-areas: "origem origem origem origem" "a b c d"; }
+  .c-pc-total > span:first-child { grid-area: origem; }
+  .c-pc-total > span:empty { display: none; }
+}
+
 /* No editor: o item que é grupo "escolha 1". */
 .c-linha-escolha { border-left: 3px solid var(--marca-gelo); padding-left: 10px; }
 .c-escolha-etiqueta { margin: 0 0 6px; font-size: 13.5px; color: var(--marca-nanquim); }
