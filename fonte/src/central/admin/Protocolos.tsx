@@ -1014,9 +1014,34 @@ function BlocoDaRefeicao({
 }) {
   // Quais alimentos estão com os detalhes abertos (trocas, link, foto, medida).
   const [detalhes, definirDetalhes] = useState<ReadonlySet<string>>(new Set<string>());
+  // O último alimento que saiu, para ela poder voltar atrás num clique errado.
+  const [removido, definirRemovido] = useState<{ iOpcao: number; iItem: number; item: ItemProtocolo } | null>(null);
 
   function trocarOpcao(iOpcao: number, nova: OpcaoProtocolo) {
     aoTrocar({ ...refeicao, opcoes: refeicao.opcoes.map((o, j) => (j === iOpcao ? nova : o)) });
+  }
+
+  function removerItem(iOpcao: number, iItem: number) {
+    const opcao = refeicao.opcoes[iOpcao];
+    const item = opcao?.itens[iItem];
+    if (!opcao || !item) return;
+    trocarOpcao(iOpcao, { ...opcao, itens: opcao.itens.filter((_, j) => j !== iItem) });
+    // As chaves dos detalhes são pela posição: depois de tirar um, fecha todos
+    // para não abrir os detalhes do alimento errado.
+    definirDetalhes(new Set<string>());
+    definirRemovido({ iOpcao, iItem, item });
+  }
+
+  function desfazerRemocao() {
+    if (!removido) return;
+    const opcao = refeicao.opcoes[removido.iOpcao];
+    if (opcao) {
+      const itens = [...opcao.itens];
+      itens.splice(Math.min(removido.iItem, itens.length), 0, removido.item);
+      trocarOpcao(removido.iOpcao, { ...opcao, itens });
+      definirDetalhes(new Set<string>());
+    }
+    definirRemovido(null);
   }
 
   // O identificador liga o botao ao trecho que ele abre e fecha, para quem
@@ -1125,6 +1150,7 @@ function BlocoDaRefeicao({
               aberto={aberto}
               aoAlternar={() => definirDetalhes(alternarChave(detalhes, chaveDoItem))}
               aoMudar={mudarItem}
+              aoRemover={() => removerItem(iOpcao, iItem)}
             />
             {avisos
               .filter((a) => a.opcao === iOpcao && a.item === iItem)
@@ -1223,16 +1249,7 @@ function BlocoDaRefeicao({
                   })
                 }
               />
-              <button
-                type="button"
-                className="c-link"
-                onClick={() =>
-                  trocarOpcao(iOpcao, {
-                    ...opcao,
-                    itens: opcao.itens.filter((_, j) => j !== iItem),
-                  })
-                }
-              >
+              <button type="button" className="c-link" onClick={() => removerItem(iOpcao, iItem)}>
                 Remover alimento
               </button>
             </div>
@@ -1240,6 +1257,15 @@ function BlocoDaRefeicao({
             </Fragment>
             );
           })}
+
+          {removido?.iOpcao === iOpcao && (
+            <p className="c-pc-desfazer" role="status">
+              “{removido.item.alimento.trim() || "Alimento"}” saiu da refeição.{" "}
+              <button type="button" className="c-link" onClick={desfazerRemocao}>
+                Desfazer
+              </button>
+            </p>
+          )}
 
           <TotalDaOpcao itens={opcao.itens} porCem={porCem} varias={refeicao.opcoes.length > 1} />
 
@@ -1610,6 +1636,7 @@ function LinhaDoItem({
   aberto,
   aoAlternar,
   aoMudar,
+  aoRemover,
 }: {
   item: ItemProtocolo;
   porCem: PorCem;
@@ -1617,6 +1644,7 @@ function LinhaDoItem({
   aberto: boolean;
   aoAlternar: () => void;
   aoMudar: (novo: ItemProtocolo) => void;
+  aoRemover: () => void;
 }) {
   const m = macrosDoItem(item, porCem);
   const fonte = item.calculo ? alimentoPorId(item.calculo.codigo)?.fonte : undefined;
@@ -1667,9 +1695,20 @@ function LinhaDoItem({
       <span className="c-pc-n" data-rotulo="Prot.">{valor(gramasDeMacro(m?.proteina))}</span>
       <span className="c-pc-n" data-rotulo="Carb.">{valor(gramasDeMacro(m?.carboidrato))}</span>
       <span className="c-pc-n" data-rotulo="Gord.">{valor(gramasDeMacro(m?.gordura))}</span>
-      <button type="button" className="c-link c-pc-mais" aria-expanded={aberto} onClick={aoAlternar}>
-        {aberto ? "Fechar" : "Detalhes"}
-      </button>
+      <span className="c-pc-mais">
+        <button type="button" className="c-link" aria-expanded={aberto} onClick={aoAlternar}>
+          {aberto ? "Fechar" : "Detalhes"}
+        </button>
+        <button
+          type="button"
+          className="c-pc-apagar"
+          onClick={aoRemover}
+          title="Remover alimento"
+          aria-label={`Remover ${item.alimento.trim() || "alimento"}`}
+        >
+          ×
+        </button>
+      </span>
       {foraDaTabela && (
         <span className="c-pc-fora">
           Este alimento não está na tabela deste navegador (alimento seu, cadastrado em outro aparelho?). A
