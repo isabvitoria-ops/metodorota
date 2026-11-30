@@ -35,6 +35,21 @@ export interface ItemProtocolo {
    * em vez de "pode trocar por". O "+ Usar um grupo…" do editor já liga.
    */
   escolhaUm?: boolean;
+  /**
+   * Alimento da tabela (juntar Cálculos e Protocolo, etapa 1, aprovada em
+   * 30/11/2026): o código na tabela (TACO, TBCA, IBGE, USDA ou dela) e os
+   * gramas. Com isto o editor mostra calorias e macros na hora, e
+   * `quantidade` é escrita a partir dos gramas. `alimento` continua sendo o
+   * nome que ELA vê ("Arroz cozido"); `nomeTabela` guarda o da tabela.
+   * Item sem `calculo` é texto livre, como sempre foi.
+   */
+  calculo?: CalculoDoItem;
+}
+
+export interface CalculoDoItem {
+  codigo: string;
+  nomeTabela: string;
+  gramas: number;
 }
 
 /** Os utensílios que têm desenho (ver components/Utensilios.tsx). */
