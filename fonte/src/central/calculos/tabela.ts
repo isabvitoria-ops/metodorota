@@ -16,6 +16,7 @@ import { porGramas, somar } from "./motor/calculos.mjs";
 import { MEDIDA_GRAMA, gramasDoItem, ordenarPorRelevancia, porcaoEquivalente, CRITERIO_PADRAO } from "./motor/dieta.mjs";
 import { listarAlimentos, medidasDe } from "./motor/meusAlimentos.mjs";
 import { lerTabela } from "./motor/tabelaImportada.mjs";
+import { tacoPrimeiro } from "./ordemDaBusca";
 
 export type Fonte = "taco" | "ibge" | "usda" | "meu" | "importada";
 
@@ -263,7 +264,7 @@ export function buscar(termo: string): Alimento[] {
     .filter(Boolean);
   if (!palavras.length || palavras.join("").length < 2) return [];
   const achados = base.alimentos.filter((a) => palavras.every((p) => a.busca.includes(p)));
-  return (ordenarPorRelevancia(achados, palavras, semAcento) as Alimento[]).slice(0, 40);
+  return tacoPrimeiro(ordenarPorRelevancia(achados, palavras, semAcento) as Alimento[]).slice(0, 40);
 }
 
 /** Soma um nutriente numa lista de itens: total, faltando (sem dado) e traços. */

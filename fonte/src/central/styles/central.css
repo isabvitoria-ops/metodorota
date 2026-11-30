@@ -4475,7 +4475,7 @@ textarea.c-campo:focus {
    macros. No celular, a linha vira um cartão. */
 .c-pc-linha {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 290px repeat(4, 56px) 70px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 290px repeat(4, 56px) 104px;
   align-items: center;
   gap: 8px;
   padding: 8px 0;
@@ -4530,7 +4530,26 @@ textarea.c-campo:focus {
 .c-pc-troca .c-link { justify-self: end; }
 .c-pc-troca-cabecalho { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--marca-azul-profundo); border-bottom-color: var(--marca-areia); }
 .c-pc-trocas-calc .c-pc-busca { margin: 4px 0 0; }
-.c-pc-mais { justify-self: end; font-size: 14px; }
+.c-pc-mais { justify-self: end; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+/* Apagar o alimento sem abrir "Detalhes". O "Desfazer" logo abaixo cobre o clique errado. */
+.c-pc-apagar {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--marca-azul-profundo);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.c-pc-apagar:hover,
+.c-pc-apagar:focus-visible { border-color: var(--marca-cereja); color: var(--marca-cereja); }
+.c-pc-desfazer { margin: 6px 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--marca-gelo); color: var(--marca-nanquim); font-size: 14px; }
 .c-pc-fora { grid-column: 1 / -1; font-size: 13px; color: var(--marca-cereja); }
 .c-pc-total { border-bottom: 0; font-weight: 700; }
 .c-pc-total > span:first-child { color: var(--marca-azul-profundo); }
