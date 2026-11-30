@@ -52,6 +52,8 @@ import { MenuMais } from "@/central/components/MenuMais";
  */
 const ABAS = [
   { rota: rotas.adminPacientes, rotulo: "Pacientes" },
+  // Cálculos e Protocolo viraram um lugar só (aprovado em 30/11/2026).
+  { rota: rotas.adminProtocolos, rotulo: "Plano alimentar" },
   { rota: rotas.adminAgenda, rotulo: "Agenda" },
   { rota: rotas.adminQuestionarios, rotulo: "Check-in" },
   { rota: rotas.adminTreinos, rotulo: "Treino" },
@@ -66,8 +68,6 @@ const ABAS = [
 const MAIS = [
   { rota: rotas.adminFotos, rotulo: "Daily dos pacientes" },
   { rota: rotas.adminNotificacoes, rotulo: "Notificações" },
-  { rota: rotas.adminProtocolos, rotulo: "Protocolo" },
-  { rota: rotas.adminCalculos, rotulo: "Cálculos" },
   { rota: rotas.adminReceitas, rotulo: "Receitas" },
   { rota: rotas.adminExames, rotulo: "Pedido de exames" },
   { rota: rotas.adminMetas, rotulo: "Metas" },
@@ -164,7 +164,9 @@ export function AdminApp() {
                     // ficava acesa enquanto ela estava na ficha clínica.
                     `c-admin-aba ${
                       isActive ||
-                      (aba.rota === rotas.adminPacientes && pathname.startsWith("/admin/paciente/"))
+                      (aba.rota === rotas.adminPacientes && pathname.startsWith("/admin/paciente/")) ||
+                      // A calculadora completa é parte do Plano alimentar.
+                      (aba.rota === rotas.adminProtocolos && pathname.startsWith(rotas.adminCalculos))
                         ? "ativo"
                         : ""
                     }`
@@ -197,7 +199,8 @@ export function AdminApp() {
         </header>
 
         <AvisoDaLixeira />
-        <main className="c-admin-conteudo">
+        {/* O Plano alimentar precisa de largura: a tabela dos alimentos e o resumo do lado. */}
+        <main className={`c-admin-conteudo${pathname.startsWith(rotas.adminProtocolos) ? " c-admin-conteudo-largo" : ""}`}>
           {acesso.papel !== "admin" ? (
             <Navigate to={rotas.home} replace />
           ) : (

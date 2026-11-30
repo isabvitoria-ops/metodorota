@@ -103,3 +103,30 @@ test("etapa 3: meta do dia vem da avaliação mais recente que tem energia", asy
   assert.equal(m.percentual.proteina, 25);
   assert.equal(metaDaAvaliacao([semEnergia]), null);
 });
+
+test("plano alimentar: perfil da avaliação e itens do dia no formato do Cálculos", async () => {
+  const { perfilDaAvaliacao, itensDoPlano } = await import("./calculoDoProtocolo.ts");
+  const { AVALIACAO_VAZIA } = await import("../types/protocolo.ts");
+  const perfil = perfilDaAvaliacao([
+    { data: "2026-10-01", dados: { ...AVALIACAO_VAZIA, sexo: "feminino", idade: 31, peso: 64 } },
+    { data: "2026-11-28", dados: { ...AVALIACAO_VAZIA, peso: 62.5 } },
+  ]);
+  // O peso é o mais recente; sexo e idade vêm da avaliação que os tem.
+  assert.deepEqual(perfil, { sexo: "feminino", idade: 31, peso: 62.5 });
+  assert.deepEqual(perfilDaAvaliacao([]), { sexo: null, idade: null, peso: null });
+  const conteudo = {
+    orientacoes: [],
+    secoes: [],
+    refeicoes: [
+      {
+        nome: "Almoço",
+        opcoes: [
+          { rotulo: "", notas: [], itens: [itemDaTabela("taco:3", "Arroz", 135), { alimento: "Salada", quantidade: "à vontade", substituicoes: [] }] },
+          { rotulo: "Versão 2", notas: [], itens: [itemDaTabela("taco:88", "Batata", 200)] },
+        ],
+      },
+    ],
+  };
+  // Só a primeira opção, como o total do dia; texto livre fica de fora.
+  assert.deepEqual(itensDoPlano(conteudo as never), [{ codigo: "taco:3", quantidade: 135, medida: { nome: "g", gramas: 1 } }]);
+});

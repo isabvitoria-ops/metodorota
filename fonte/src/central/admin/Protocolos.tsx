@@ -24,13 +24,15 @@ import { EditorDaMedidaCaseira } from "./EditorDaMedidaCaseira";
 import { ColinhaDeMedidas } from "./ColinhaDeMedidas";
 import { Modal } from "./componentes/Modal";
 import { Busca } from "@/central/calculos/Busca";
-import { alimentoPorId, base as baseDaTabela, etiquetaDaFonte, medidasComAGuardada, valorDe } from "@/central/calculos/tabela";
+import { alimentoPorId, base as baseDaTabela, etiquetaDaFonte, medidasComAGuardada, somaDoNutriente, valorDe, type ItemDaDieta } from "@/central/calculos/tabela";
 import {
   comMedida,
   gramasDaTroca,
   itemDaTabela,
   macrosDoItem,
+  itensDoPlano,
   metaDaAvaliacao,
+  perfilDaAvaliacao,
   somarMacros,
   substituicoesDoItem,
   temCalculo,
@@ -38,11 +40,15 @@ import {
   totalDoDia,
   type Macros,
   type MetaDoDia,
+  type PerfilDaPaciente,
   type PorCem,
   type ValorPorCem,
 } from "@/central/utils/calculoDoProtocolo";
 import { CRITERIOS } from "@/central/calculos/motor/dieta.mjs";
 import { trazerDaConta } from "@/central/calculos/meusNaConta";
+import { TabelaDeNutrientes } from "@/central/calculos/TabelaDeNutrientes";
+import { nutrientesDoDia } from "@/central/calculos/nutrientesDoDia";
+import { distribuicaoPadronizada } from "@/central/calculos/motor/energia.mjs";
 import { fichaDaPaciente, fichasParaConferir, guardarFichaDaPaciente, protocoloDaFicha, refeicoesDaFicha } from "./fichaDoProtocolo";
 import { divergencias, gramasEmTexto, porcentagem, type Divergencia } from "@/central/utils/divergenciaDoCalculo";
 import { numeroDeTexto, textoDeNumero } from "@/central/utils/numero";
@@ -154,10 +160,14 @@ export function Protocolos() {
     <>
       <div style={{ marginBottom: 4 }}>
         <h1 className="c-titulo" style={{ fontSize: 28 }}>
-          Protocolo alimentar
+          Plano alimentar
         </h1>
         <p className="c-subtitulo">
-          Monte o protocolo de cada paciente aqui. Ela só vê depois que você publicar.
+          Monte a dieta, veja a conta e libere para a paciente, tudo no mesmo lugar. Ela só vê depois que você liberar.
+        </p>
+        <p className="c-dica" style={{ marginTop: 4 }}>
+          Fichas antigas deste computador, composição corporal avulsa, seus alimentos e a TBCA ficam na{" "}
+          <Link to={rotas.adminCalculos}>calculadora completa</Link>.
         </p>
       </div>
 
@@ -291,12 +301,18 @@ function EditorDoProtocolo({
 
   // Meta do dia (etapa 3): a prescrição da avaliação física mais recente.
   // Só ela vê; sem avaliação com energia, fica só o total.
+  // Sexo, idade e peso também vêm dela: escolhem as DRIs e o g/kg do resumo.
   const [meta, definirMeta] = useState<MetaDoDia | null>(null);
+  const [perfil, definirPerfil] = useState<PerfilDaPaciente>({ sexo: null, idade: null, peso: null });
   useEffect(() => {
     let vivo = true;
     repositorio
       .avaliacoesDoPaciente(paciente.id)
-      .then((lista) => vivo && definirMeta(metaDaAvaliacao(lista)))
+      .then((lista) => {
+        if (!vivo) return;
+        definirMeta(metaDaAvaliacao(lista));
+        definirPerfil(perfilDaAvaliacao(lista));
+      })
       .catch(() => undefined);
     return () => {
       vivo = false;
@@ -457,8 +473,20 @@ function EditorDoProtocolo({
   const jaTem = (nome: string) =>
     conteudo.refeicoes.some((r) => r.nome.toLowerCase() === nome.toLowerCase());
 
+  // O que a paciente tem de status, para o resumo do lado.
+  const situacaoParaElaTexto =
+    guardando === "salvando"
+      ? "Guardando…"
+      : publicado
+        ? `No ar: versão ${publicado.versao}${publicado.publicadoEm ? `, de ${dataBonita(publicado.publicadoEm.slice(0, 10))}` : ""}.${ficha?.rascunho || guardando === "salvo" ? " Há mudanças que ela ainda não vê." : ""}`
+        : ficha?.rascunho || guardando === "salvo"
+          ? "Rascunho guardado. Ela ainda não vê."
+          : "Ainda não foi liberado para ela.";
+  const liberar = () => (avisos.length > 0 ? definirConferirAntes(true) : publicar());
+
   return (
-    <div style={{ marginTop: 18 }}>
+    <div className="c-plano" style={{ marginTop: 18 }}>
+      <div className="c-plano-principal">
       {aviso && (
         <div className="c-aviso c-aviso-ok" role="status">
           <span>{aviso}</span>
@@ -616,7 +644,6 @@ function EditorDoProtocolo({
         </Modal>
       )}
 
-      {temCalculo(conteudo) && <TotalDoDia conteudo={conteudo} porCem={porCem} meta={meta} />}
 
       {fichas.length > 0 && conteudo.refeicoes.length > 0 && (
         <div className="c-conferir-ficha">
@@ -704,6 +731,24 @@ function EditorDoProtocolo({
           }}
         />
       ))}
+
+      {tabelaPronta && temCalculo(conteudo) && (
+        <TabelaDeNutrientes
+          id="nutrientes-do-plano"
+          aberta={false}
+          itens={itensDoPlano(conteudo) as ItemDaDieta[]}
+          sexo={perfil.sexo}
+          idade={perfil.sexo ? perfil.idade : null}
+          energiaKcal={totalDoDia(conteudo, porCem).kcal}
+          semPerfil={
+            <>
+              Para comparar com as recomendações, preencha o <strong>sexo</strong> e a <strong>idade</strong> (19 anos ou mais) na avaliação
+              física desta paciente, aqui embaixo.
+            </>
+          }
+          nota="Só os alimentos da tabela; nas refeições com versões, conta a primeira. O que a tabela não traz não entra como zero (*), e “com o dado” diz em quantos alimentos ele existe."
+        />
+      )}
 
       <h2 className="c-secao-titulo" style={{ marginTop: 24 }}>
         Orientações de rotina
@@ -923,6 +968,18 @@ function EditorDoProtocolo({
           </div>
         </Modal>
       )}
+      </div>
+      <ResumoDoPlano
+        conteudo={conteudo}
+        porCem={porCem}
+        meta={meta}
+        perfil={perfil}
+        tabelaPronta={tabelaPronta}
+        situacao={situacaoParaElaTexto}
+        nome={paciente.nome.split(" ")[0] ?? ""}
+        podeLiberar={!ocupado && conteudo.refeicoes.length > 0}
+        aoLiberar={liberar}
+      />
     </div>
   );
 }
@@ -1650,79 +1707,160 @@ function TotalDaOpcao({ itens, porCem, varias }: { itens: ItemProtocolo[]; porCe
   );
 }
 
-function TotalDoDia({ conteudo, porCem, meta }: { conteudo: ConteudoProtocolo; porCem: PorCem; meta: MetaDoDia | null }) {
+/**
+ * O resumo do plano, do lado (ou em cima, no celular): energia × meta,
+ * carboidrato/proteína/gordura com o g/kg, distribuição, DRIs e o botão de
+ * liberar. Só a nutricionista vê. Mesmas contas do Cálculos.
+ */
+function ResumoDoPlano({
+  conteudo,
+  porCem,
+  meta,
+  perfil,
+  tabelaPronta,
+  situacao,
+  nome,
+  podeLiberar,
+  aoLiberar,
+}: {
+  conteudo: ConteudoProtocolo;
+  porCem: PorCem;
+  meta: MetaDoDia | null;
+  perfil: PerfilDaPaciente;
+  tabelaPronta: boolean;
+  situacao: string;
+  nome: string;
+  podeLiberar: boolean;
+  aoLiberar: () => void;
+}) {
+  const calcula = temCalculo(conteudo);
   const t = totalDoDia(conteudo, porCem);
-  const temVersoes = conteudo.refeicoes.some((r) => r.opcoes.length > 1);
-  const nota = (
-    <small className="c-pc-dia-nota">
-      Só os alimentos da tabela{temVersoes ? "; nas refeições com versões, conta a primeira" : ""}. Energia = 4×proteína + 9×gordura + 4×carboidrato
-      disponível + 2×fibra, a mesma do Cálculos.
-    </small>
-  );
-  if (meta) {
-    const diferenca = Math.round(meta.kcal - (t.kcal ?? 0));
-    const pct = (v: number | null) => (v === null ? null : `${v}% da energia`);
-    return (
-      <div className="c-pc-dia c-pc-meta" role="status">
-        <span className="c-pc-meta-titulo">Meta do dia · da avaliação de {dataBonita(meta.data)} · só você vê</span>
-        <span>
-          Energia
-          <strong>
-            {kcalEmTexto(t.kcal)} <small>de {kcalEmTexto(meta.kcal)} kcal</small>
-          </strong>
-          <small className={diferenca > 0 ? "c-pc-meta-falta" : diferenca < 0 ? "c-pc-meta-sobra" : undefined}>
-            {diferenca > 0
-              ? `faltam ${kcalEmTexto(diferenca)} kcal`
-              : diferenca < 0
-                ? `passou ${kcalEmTexto(-diferenca)} kcal`
-                : "na meta"}
-          </small>
-        </span>
-        <LinhaDaMeta
-          nome="Proteína"
-          prescrito={t.proteina}
-          meta={meta.proteina}
-          detalhe={
-            meta.ptnGKg !== null && meta.peso !== null
-              ? `${textoDeNumero(meta.ptnGKg)} g/kg · peso ${textoDeNumero(meta.peso)} kg`
-              : pct(meta.percentual.proteina)
-          }
-        />
-        <LinhaDaMeta nome="Carb. disponível" prescrito={t.carboidrato} meta={meta.carboidrato} detalhe={pct(meta.percentual.carboidrato)} />
-        <LinhaDaMeta nome="Gordura" prescrito={t.gordura} meta={meta.gordura} detalhe={pct(meta.percentual.gordura)} />
-        {nota}
-      </div>
-    );
-  }
+  const itens = (tabelaPronta ? itensDoPlano(conteudo) : []) as ItemDaDieta[];
+  const soma = (chave: string) => (itens.length ? somaDoNutriente(itens, chave).total : null);
+  const dist = calcula
+    ? (distribuicaoPadronizada({
+        proteina: soma("proteina"),
+        lipideos: soma("lipideos"),
+        carboidratoDisponivel: soma("carboidrato_disponivel"),
+        fibra: soma("fibra_alimentar"),
+        alcool: 0,
+      }) as { proteina: number; lipideo: number; carboidrato: number; fibra: number } | null)
+    : null;
+  const diferenca = meta && t.kcal !== null ? Math.round(meta.kcal - t.kcal) : null;
+  const pct = (v: number) => `${Math.round(v)}%`;
+  const destaques = ["fibra_alimentar", "calcio", "ferro", "vitamina_c"];
+  const dris =
+    calcula && perfil.sexo && perfil.idade !== null && perfil.idade >= 19
+      ? nutrientesDoDia(itens, perfil.sexo, perfil.idade).filter((n) => destaques.includes(n.chave))
+      : [];
+  const gkg = (g: number | null) => (g !== null && perfil.peso ? `${textoDeNumero(Math.round((g / perfil.peso) * 10) / 10)} g/kg no plano` : null);
   return (
-    <div className="c-pc-dia" role="status">
-      <span className="c-pc-dia-kcal">
-        <small>Total do dia</small>
-        <strong>{kcalEmTexto(t.kcal)} kcal</strong>
-      </span>
-      <span>
-        Proteína <strong>{gramasDeMacro(t.proteina)} g</strong>
-      </span>
-      <span>
-        Carb. disponível <strong>{gramasDeMacro(t.carboidrato)} g</strong>
-      </span>
-      <span>
-        Gordura <strong>{gramasDeMacro(t.gordura)} g</strong>
-      </span>
-      {nota}
-    </div>
+    <aside className="c-plano-resumo" aria-label="Resumo do plano">
+      <section className="c-plano-cartao">
+        <h3>Energia do plano</h3>
+        {!calcula ? (
+          <p className="c-dica">Escolha alimentos da tabela para ver a conta aqui.</p>
+        ) : (
+          <>
+            <p className="c-plano-energia">
+              {kcalEmTexto(t.kcal)} {meta ? <small>de {kcalEmTexto(meta.kcal)} kcal</small> : <small>kcal</small>}
+            </p>
+            {diferenca !== null && (
+              <p className={diferenca > 0 ? "c-plano-falta" : diferenca < 0 ? "c-plano-passou" : "c-dica"}>
+                {diferenca > 0 ? `faltam ${kcalEmTexto(diferenca)} kcal` : diferenca < 0 ? `passou ${kcalEmTexto(-diferenca)} kcal` : "na meta"}
+              </p>
+            )}
+            <div className="c-plano-macros">
+              <MacroDoResumo nome="CHO" valor={t.carboidrato} meta={meta?.carboidrato ?? null} dica="Carboidrato disponível" extra={null} />
+              <MacroDoResumo
+                nome="PTN"
+                valor={t.proteina}
+                meta={meta?.proteina ?? null}
+                dica="Proteína"
+                extra={meta?.ptnGKg != null ? `meta ${textoDeNumero(meta.ptnGKg)} g/kg` : gkg(t.proteina)}
+              />
+              <MacroDoResumo nome="LIP" valor={t.gordura} meta={meta?.gordura ?? null} dica="Gordura" extra={null} />
+            </div>
+            {!meta && <p className="c-dica">Sem meta: preencha a energia (VET) na avaliação física desta paciente.</p>}
+          </>
+        )}
+      </section>
+
+      {dist && (
+        <section className="c-plano-cartao">
+          <h3>Distribuição</h3>
+          <div className="c-plano-barra" aria-hidden="true">
+            <span style={{ width: pct(dist.carboidrato), background: "var(--marca-azul-medio)" }} />
+            <span style={{ width: pct(dist.proteina), background: "var(--marca-azul-profundo)" }} />
+            <span style={{ width: pct(dist.lipideo), background: "var(--marca-areia)" }} />
+            <span style={{ width: pct(dist.fibra), background: "var(--marca-gelo)" }} />
+          </div>
+          <p className="c-dica">
+            CHO {pct(dist.carboidrato)} · PTN {pct(dist.proteina)} · LIP {pct(dist.lipideo)}
+            {dist.fibra >= 0.5 ? ` · fibra ${pct(dist.fibra)}` : ""}
+          </p>
+        </section>
+      )}
+
+      {calcula && (
+        <section className="c-plano-cartao">
+          <h3>Adequação às DRIs</h3>
+          {dris.length === 0 ? (
+            <p className="c-dica">Preencha sexo e idade (19 anos ou mais) na avaliação física para comparar.</p>
+          ) : (
+            <ul className="c-plano-dris">
+              {dris.map((n) => (
+                <li key={n.chave}>
+                  <span>{n.nome}</span>
+                  <span>
+                    {n.total === null ? "—" : `${textoDeNumero(Math.round(n.total * 10 ** n.casas) / 10 ** n.casas)} ${n.unidade}`}
+                    {n.ref?.recomendado && n.total !== null ? <b> · {Math.round((n.total / n.ref.recomendado) * 100)}%</b> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            className="c-link"
+            onClick={() => {
+              const tabela = document.getElementById("nutrientes-do-plano") as HTMLDetailsElement | null;
+              if (!tabela) return;
+              tabela.open = true;
+              tabela.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          >
+            Ver todos os nutrientes
+          </button>
+        </section>
+      )}
+
+      <section className="c-plano-cartao">
+        <h3>Para a paciente</h3>
+        <p className="c-dica">{situacao}</p>
+        <button type="button" className="c-botao c-plano-liberar" disabled={!podeLiberar} onClick={aoLiberar}>
+          Liberar para {nome || "a paciente"}
+        </button>
+      </section>
+
+      {calcula && (
+        <p className="c-plano-nota">
+          Só os alimentos da tabela; nas refeições com versões, conta a primeira. Energia = 4×proteína + 9×gordura + 4×carboidrato disponível +
+          2×fibra, a mesma do Cálculos.
+        </p>
+      )}
+    </aside>
   );
 }
 
-function LinhaDaMeta({ nome, prescrito, meta, detalhe }: { nome: string; prescrito: number | null; meta: number | null; detalhe: string | null }) {
+function MacroDoResumo({ nome, valor, meta, dica, extra }: { nome: string; valor: number | null; meta: number | null; dica: string; extra: string | null }) {
   return (
-    <span>
-      {nome}
-      <strong>
-        {gramasDeMacro(prescrito)} {meta !== null && <small>de {gramasDeMacro(meta)} g</small>}
-      </strong>
-      {detalhe && <small>{detalhe}</small>}
-    </span>
+    <div title={dica}>
+      <span>{nome}</span>
+      <strong>{gramasDeMacro(valor)} g</strong>
+      {meta !== null && <small>de {gramasDeMacro(meta)} g</small>}
+      {extra && <small>{extra}</small>}
+    </div>
   );
 }
 
