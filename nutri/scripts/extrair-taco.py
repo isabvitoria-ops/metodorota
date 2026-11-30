@@ -12,9 +12,13 @@ os valores: não arredonda, não completa lacuna e não converte marcador em
 número. A planilha do NEPA usa três marcadores, e cada um significa uma coisa
 diferente:
 
-    NA   não analisado / não disponível  →  nulo, e a tela diz que não há dado
-    Tr   traços, abaixo do limite de detecção  →  guardado como `tr`, não como 0
-    *    valor com ressalva na fonte  →  guardado com a ressalva junto
+    NA     não aplicável (colesterol de vegetal, carboidrato de óleo)  →  0
+    Tr     traços, abaixo do limite de detecção  →  guardado como `tr`, não como 0
+    * / vazio  sem dado (análise não feita ou sendo reavaliada)  →  ausente
+    12,3*  valor com ressalva na fonte  →  guardado com a ressalva junto
+
+NA virando 0 é a regra R5 da especificação aprovada por ela (30/11/2026):
+"NA → 0 (não aplicável); * ou vazio → sem dado (não soma, marca incompleto)".
 
 Zerar qualquer um desses seria inventar informação nutricional, que é
 exatamente o que o §30 do pedido dela proíbe.
@@ -135,19 +139,19 @@ def ler_valor(bruto, alimento, chave):
     marcador None | 'na' | 'tr' | 'ressalva'
     """
     if bruto is None:
-        return None, "na"
+        return None, "sem"
     if isinstance(bruto, (int, float)):
         return float(bruto), None
 
     texto = str(bruto).strip()
     if texto in ("", "-"):
-        return None, "na"
+        return None, "sem"
     if texto.upper() == "NA":
-        return None, "na"
+        return 0.0, "na"
     if texto.lower() in ("tr", "traço", "traços"):
         return None, "tr"
     if texto == "*":
-        return None, "na"
+        return None, "sem"
 
     # Valor com ressalva na fonte: "12,3*"
     ressalva = texto.endswith("*")
@@ -162,7 +166,7 @@ def ler_valor(bruto, alimento, chave):
             f"alimento {alimento}, campo {chave}: valor ilegível na planilha "
             f"({bruto!r}) — gravado como sem dado"
         )
-        return None, "na"
+        return None, "sem"
 
     return float(normalizado), ("ressalva" if ressalva else None)
 
@@ -206,7 +210,7 @@ def ler_aba(ws, colunas, alvo, so_existentes=False):
 
         for coluna, (chave, unidade) in colunas.items():
             valor, marcador = ler_valor(ws.cell(r, coluna).value, codigo, chave)
-            if valor is None and marcador == "na":
+            if valor is None and marcador == "sem":
                 continue  # sem dado não vira linha: a ausência é a informação
             registro["valores"][chave] = {
                 "valor": valor,
