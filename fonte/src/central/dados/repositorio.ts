@@ -127,6 +127,12 @@ import { repositorioSupabase } from "./repositorioSupabase";
  * É por aqui que entraria um terceiro backend um dia, sem tocar em tela.
  */
 
+/** Um alimento do Cálculos, como o Cálculos grava (nome, valores por 100 g, medidas). */
+export interface AlimentoDaNutri {
+  id: string;
+  dados: Record<string, unknown>;
+}
+
 export interface DadosCatalogo {
   unidades: Unidade[];
   grupos: GrupoAlimentar[];
@@ -956,6 +962,17 @@ export interface Repositorio {
   apagarReceita(id: string): Promise<void>;
   /** Nutricionista: define para quais pacientes a receita está enviada (substitui a lista). */
   enviarReceita(receitaId: string, pacienteIds: string[]): Promise<void>;
+
+  // ---------------------------------------------------------------------
+  // Alimentos da nutricionista (0112)
+  // ---------------------------------------------------------------------
+
+  /** Nutricionista: os alimentos que ela cadastrou no Cálculos, guardados na conta. */
+  alimentosDaNutri(): Promise<AlimentoDaNutri[]>;
+  /** Nutricionista: grava (cria ou altera, pelo mesmo id) um alimento dela. */
+  salvarAlimentoDaNutri(alimento: AlimentoDaNutri): Promise<void>;
+  /** Nutricionista: apaga um alimento dela da conta. */
+  excluirAlimentoDaNutri(id: string): Promise<void>;
 
   // ---------------------------------------------------------------------
   // Áreas por paciente (0096)

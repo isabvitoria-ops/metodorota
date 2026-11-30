@@ -6,7 +6,8 @@
  * (`porCem`), para esta parte não depender de a tabela estar carregada e
  * poder ser testada sozinha.
  */
-import type { ConteudoProtocolo, ItemProtocolo, MedidaCaseira, TrocaDaTabela, Utensilio } from "@/central/types/protocolo";
+import type { ConteudoProtocolo, DadosAvaliacao, ItemProtocolo, MedidaCaseira, TrocaDaTabela, Utensilio } from "@/central/types/protocolo";
+import { energiaEMacros } from "@/central/utils/calculoEnergia";
 import { MEDIDA_GRAMA, porcaoEquivalente } from "@/central/calculos/motor/dieta.mjs";
 import { medidaDoTexto } from "@/central/utils/medidaDoTexto";
 
@@ -180,3 +181,57 @@ export function substituicoesDoItem(item: ItemProtocolo, valor: ValorPorCem): st
   });
   return [...calculadas, ...trocasEscritasDe(item)];
 }
+
+// ---------------------------------------------------------------- etapa 3
+
+/** A meta do dia: a prescrição da avaliação física mais recente que tem energia. */
+export interface MetaDoDia {
+  data: string;
+  kcal: number;
+  proteina: number | null;
+  carboidrato: number | null;
+  gordura: number | null;
+  /** g/kg e o peso da avaliação, quando ela prescreveu assim. */
+  ptnGKg: number | null;
+  peso: number | null;
+  /** Quanto cada macro é da energia (%), da mesma conta da avaliação. */
+  percentual: { proteina: number | null; carboidrato: number | null; gordura: number | null };
+}
+
+/**
+ * Não refaz conta nenhuma: usa a mesma `energiaEMacros` da tela da
+ * avaliação, com os números que ela deixou lá. Sem energia (VET) na
+ * avaliação, não há meta.
+ */
+export function metaDaAvaliacao(avaliacoes: { data: string; dados: DadosAvaliacao }[]): MetaDoDia | null {
+  const ordem = [...avaliacoes].sort((a, b) => b.data.localeCompare(a.data));
+  for (const a of ordem) {
+    const d = a.dados;
+    const e = energiaEMacros({
+      peso: d.peso,
+      tmb: d.tmb,
+      fatorAtividade: d.fatorAtividade,
+      ajusteEnergetico: d.ajusteEnergetico,
+      vet: d.vet,
+      ptnGKg: d.ptnGKg,
+      lipGKg: d.lipGKg,
+      ptnG: d.ptnG,
+      lipG: d.lipG,
+      choG: d.choG,
+    });
+    if (e.vetUsado === null || !(e.vetUsado > 0)) continue;
+    const pct = (sigla: string) => e.macros.find((m) => m.sigla === sigla)?.percentual ?? null;
+    return {
+      data: a.data,
+      kcal: e.vetUsado,
+      proteina: e.ptnG,
+      carboidrato: e.estourou ? null : e.choG,
+      gordura: e.lipG,
+      ptnGKg: d.ptnGKg !== null && d.peso !== null ? d.ptnGKg : null,
+      peso: d.peso,
+      percentual: { proteina: pct("PTN"), carboidrato: e.estourou ? null : pct("CHO"), gordura: pct("LIP") },
+    };
+  }
+  return null;
+}
+

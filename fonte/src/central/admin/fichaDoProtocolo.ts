@@ -9,6 +9,8 @@
 import { lerFicha, listarFichas } from "@/central/calculos/motor/fichas.mjs";
 import { gramasDoItem, normalizarRefeicao } from "@/central/calculos/motor/dieta.mjs";
 import type { RefeicaoDaFicha } from "@/central/utils/divergenciaDoCalculo";
+import type { ItemProtocolo, RefeicaoProtocolo } from "@/central/types/protocolo";
+import { comMedida, itemDaTabela, substituicoesDoItem, type ValorPorCem } from "@/central/utils/calculoDoProtocolo";
 
 const chave = (pacienteId: string) => `marvia-ficha-do-protocolo:${pacienteId}`;
 
@@ -72,4 +74,67 @@ export function refeicoesDaFicha(fichaId: string): RefeicaoDaFicha[] | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * A ficha do Cálculos virando refeições do protocolo (etapa 3): cada
+ * refeição, cada opção, cada alimento com os gramas (ou a medida caseira)
+ * e os substitutos como trocas calculadas, pelo mesmo critério da ficha.
+ * O nome que ela vê começa igual ao da tabela; a nutri ajusta. Alimento
+ * vazio da ficha fica de fora. Vai para o RASCUNHO: nada é publicado aqui.
+ */
+export function protocoloDaFicha(fichaId: string, valor: ValorPorCem): RefeicaoProtocolo[] | null {
+  if (!fichaId) return null;
+  let refeicoes: unknown[] | undefined;
+  try {
+    refeicoes = (lerFicha(fichaId) as { dieta?: { refeicoes?: unknown[] } } | null)?.dieta?.refeicoes;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(refeicoes)) return null;
+  return refeicoesDaFichaBruta(refeicoes, valor);
+}
+
+interface ItemDaFichaBruto {
+  codigo: string;
+  nome: string;
+  quantidade: number;
+  medida: { nome: string; gramas: number };
+  substitutos?: { codigo: string; nome: string }[];
+  igualarPor?: string;
+}
+
+/** A conversão em si, sem ler o navegador (para o teste). */
+export function refeicoesDaFichaBruta(refeicoes: unknown[], valor: ValorPorCem): RefeicaoProtocolo[] {
+  return refeicoes.map((bruta) => {
+    const r = normalizarRefeicao(bruta) as {
+      nome: string;
+      horario: string;
+      opcoes: { rotulo: string; itens: (ItemDaFichaBruto | null)[] }[];
+    };
+    const varias = r.opcoes.length > 1;
+    return {
+      nome: r.nome,
+      ...(r.horario ? { horario: r.horario } : {}),
+      opcoes: r.opcoes.map((o) => ({
+        rotulo: varias ? o.rotulo : "",
+        notas: [],
+        itens: o.itens.filter((i): i is ItemDaFichaBruto => !!i && i.codigo !== undefined && i.codigo !== null).map((i) => itemDaFicha(i, valor)),
+      })),
+    };
+  });
+}
+
+function itemDaFicha(i: ItemDaFichaBruto, valor: ValorPorCem): ItemProtocolo {
+  const codigo = String(i.codigo);
+  const nome = i.nome.trim() || codigo;
+  const base = itemDaTabela(codigo, nome, gramasDoItem(i) as number);
+  const comQuantidade = i.medida.nome !== "g" && i.medida.gramas !== 1 ? comMedida(base, i.quantidade, i.medida) : base;
+  const trocas = (i.substitutos ?? []).map((s) => ({ codigo: String(s.codigo), nomeTabela: s.nome || String(s.codigo), nome: s.nome || String(s.codigo) }));
+  if (trocas.length === 0) return comQuantidade;
+  const comTrocas: ItemProtocolo = {
+    ...comQuantidade,
+    calculo: { ...comQuantidade.calculo!, trocas, trocasEscritas: [], ...(i.igualarPor ? { igualarPor: i.igualarPor } : {}) },
+  };
+  return { ...comTrocas, substituicoes: substituicoesDoItem(comTrocas, valor) };
 }

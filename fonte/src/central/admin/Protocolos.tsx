@@ -30,17 +30,20 @@ import {
   gramasDaTroca,
   itemDaTabela,
   macrosDoItem,
+  metaDaAvaliacao,
   somarMacros,
   substituicoesDoItem,
   temCalculo,
   trocasEscritasDe,
   totalDoDia,
   type Macros,
+  type MetaDoDia,
   type PorCem,
   type ValorPorCem,
 } from "@/central/utils/calculoDoProtocolo";
 import { CRITERIOS } from "@/central/calculos/motor/dieta.mjs";
-import { fichaDaPaciente, fichasParaConferir, guardarFichaDaPaciente, refeicoesDaFicha } from "./fichaDoProtocolo";
+import { trazerDaConta } from "@/central/calculos/meusNaConta";
+import { fichaDaPaciente, fichasParaConferir, guardarFichaDaPaciente, protocoloDaFicha, refeicoesDaFicha } from "./fichaDoProtocolo";
 import { divergencias, gramasEmTexto, porcentagem, type Divergencia } from "@/central/utils/divergenciaDoCalculo";
 import { numeroDeTexto, textoDeNumero } from "@/central/utils/numero";
 import { conferirAvaliacao } from "@/central/utils/conferenciaAvaliacao";
@@ -261,17 +264,44 @@ function EditorDoProtocolo({
   // calcula. Sem ela, o editor continua funcionando com texto livre.
   const [tabelaPronta, definirTabelaPronta] = useState(false);
   const [erroDaTabela, definirErroDaTabela] = useState<string | null>(null);
+  // Muda quando os alimentos dela chegam da conta (etapa 3): a busca e as
+  // contas passam a achar os cadastrados em outro aparelho.
+  const [versaoDaTabela, definirVersaoDaTabela] = useState(0);
   useEffect(() => {
     let vivo = true;
     baseDaTabela
       .carregar()
-      .then(() => vivo && definirTabelaPronta(true))
+      .then(() => {
+        if (!vivo) return;
+        definirTabelaPronta(true);
+        trazerDaConta()
+          .then(() => vivo && definirVersaoDaTabela((v) => v + 1))
+          .catch(() => undefined);
+      })
       .catch(() => vivo && definirErroDaTabela("Não consegui carregar a tabela de alimentos. Recarregue a página; o texto livre continua funcionando."));
     return () => {
       vivo = false;
     };
   }, []);
-  const porCem = useCallback<PorCem>((codigo) => (tabelaPronta ? valoresPorCem(codigo) : null), [tabelaPronta]);
+  const porCem = useCallback<PorCem>(
+    (codigo) => (tabelaPronta ? valoresPorCem(codigo) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tabelaPronta, versaoDaTabela],
+  );
+
+  // Meta do dia (etapa 3): a prescrição da avaliação física mais recente.
+  // Só ela vê; sem avaliação com energia, fica só o total.
+  const [meta, definirMeta] = useState<MetaDoDia | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    repositorio
+      .avaliacoesDoPaciente(paciente.id)
+      .then((lista) => vivo && definirMeta(metaDaAvaliacao(lista)))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [paciente.id]);
 
   // Conferir com a ficha do Cálculos (30/11/2026): só ela vê o aviso.
   const fichas = useMemo(() => fichasParaConferir(), []);
@@ -282,6 +312,25 @@ function EditorDoProtocolo({
     [conteudo.refeicoes, daFicha],
   );
   const [conferirAntes, definirConferirAntes] = useState(false);
+
+  // Trazer uma ficha do Cálculos para o rascunho (etapa 3).
+  const [fichaParaTrazer, definirFichaParaTrazer] = useState(() => fichaId || fichas[0]?.id || "");
+  const [trocarRefeicoes, definirTrocarRefeicoes] = useState(false);
+  function trazerFicha() {
+    const refeicoes = protocoloDaFicha(fichaParaTrazer, valorPorCem);
+    definirTrocarRefeicoes(false);
+    if (!refeicoes || refeicoes.length === 0) {
+      definirErro("Não consegui ler essa ficha do Cálculos.");
+      return;
+    }
+    definirConteudo((atual) => ({ ...atual, refeicoes }));
+    definirRecolhidas(new Set<number>());
+    definirFichaId(fichaParaTrazer);
+    guardarFichaDaPaciente(paciente.id, fichaParaTrazer);
+    definirAviso(
+      `Ficha trazida para o rascunho: ${refeicoes.length === 1 ? "1 refeição" : `${refeicoes.length} refeições`}. Confira os nomes que ela vê e publique quando quiser.`,
+    );
+  }
 
   useEffect(() => {
     let vivo = true;
@@ -519,7 +568,55 @@ function EditorDoProtocolo({
         </p>
       )}
 
-      {temCalculo(conteudo) && <TotalDoDia conteudo={conteudo} porCem={porCem} />}
+      {fichas.length > 0 && tabelaPronta && (
+        <div className="c-trazer-ficha">
+          <Campo
+            rotulo="Trazer uma ficha do Cálculos"
+            dica="Vem cada refeição com os alimentos, gramas e opções da ficha. Os nomes que ela vê começam iguais aos da tabela; você ajusta. Nada é publicado sem você."
+          >
+            <div className="c-trazer-ficha-linha">
+              <Selecao
+                valor={fichaParaTrazer}
+                aoMudar={definirFichaParaTrazer}
+                opcoes={fichas.map((f) => ({
+                  valor: f.id,
+                  rotulo: `${f.nome}${f.atualizadoEm ? ` · ${diaBonito(f.atualizadoEm.slice(0, 10))}` : ""}`,
+                }))}
+              />
+              <button
+                type="button"
+                className="c-botao c-botao-secundario"
+                disabled={!fichaParaTrazer}
+                onClick={() =>
+                  conteudo.refeicoes.some((r) => r.opcoes.some((o) => o.itens.length > 0))
+                    ? definirTrocarRefeicoes(true)
+                    : trazerFicha()
+                }
+              >
+                Trazer para o rascunho
+              </button>
+            </div>
+          </Campo>
+        </div>
+      )}
+      {trocarRefeicoes && (
+        <Modal titulo="Trocar as refeições do rascunho?" aoFechar={() => definirTrocarRefeicoes(false)}>
+          <p>
+            As refeições que estão aqui agora saem e entram as da ficha. Orientações e textos continuam como estão. O que já está
+            publicado para a paciente não muda até você publicar.
+          </p>
+          <div className="c-modal-acoes">
+            <button type="button" className="c-botao" onClick={() => definirTrocarRefeicoes(false)}>
+              Cancelar
+            </button>
+            <button type="button" className="c-botao c-botao-secundario" onClick={trazerFicha}>
+              Trocar as refeições
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {temCalculo(conteudo) && <TotalDoDia conteudo={conteudo} porCem={porCem} meta={meta} />}
 
       {fichas.length > 0 && conteudo.refeicoes.length > 0 && (
         <div className="c-conferir-ficha">
@@ -1553,9 +1650,50 @@ function TotalDaOpcao({ itens, porCem, varias }: { itens: ItemProtocolo[]; porCe
   );
 }
 
-function TotalDoDia({ conteudo, porCem }: { conteudo: ConteudoProtocolo; porCem: PorCem }) {
+function TotalDoDia({ conteudo, porCem, meta }: { conteudo: ConteudoProtocolo; porCem: PorCem; meta: MetaDoDia | null }) {
   const t = totalDoDia(conteudo, porCem);
   const temVersoes = conteudo.refeicoes.some((r) => r.opcoes.length > 1);
+  const nota = (
+    <small className="c-pc-dia-nota">
+      Só os alimentos da tabela{temVersoes ? "; nas refeições com versões, conta a primeira" : ""}. Energia = 4×proteína + 9×gordura + 4×carboidrato
+      disponível + 2×fibra, a mesma do Cálculos.
+    </small>
+  );
+  if (meta) {
+    const diferenca = Math.round(meta.kcal - (t.kcal ?? 0));
+    const pct = (v: number | null) => (v === null ? null : `${v}% da energia`);
+    return (
+      <div className="c-pc-dia c-pc-meta" role="status">
+        <span className="c-pc-meta-titulo">Meta do dia · da avaliação de {dataBonita(meta.data)} · só você vê</span>
+        <span>
+          Energia
+          <strong>
+            {kcalEmTexto(t.kcal)} <small>de {kcalEmTexto(meta.kcal)} kcal</small>
+          </strong>
+          <small className={diferenca > 0 ? "c-pc-meta-falta" : diferenca < 0 ? "c-pc-meta-sobra" : undefined}>
+            {diferenca > 0
+              ? `faltam ${kcalEmTexto(diferenca)} kcal`
+              : diferenca < 0
+                ? `passou ${kcalEmTexto(-diferenca)} kcal`
+                : "na meta"}
+          </small>
+        </span>
+        <LinhaDaMeta
+          nome="Proteína"
+          prescrito={t.proteina}
+          meta={meta.proteina}
+          detalhe={
+            meta.ptnGKg !== null && meta.peso !== null
+              ? `${textoDeNumero(meta.ptnGKg)} g/kg · peso ${textoDeNumero(meta.peso)} kg`
+              : pct(meta.percentual.proteina)
+          }
+        />
+        <LinhaDaMeta nome="Carb. disponível" prescrito={t.carboidrato} meta={meta.carboidrato} detalhe={pct(meta.percentual.carboidrato)} />
+        <LinhaDaMeta nome="Gordura" prescrito={t.gordura} meta={meta.gordura} detalhe={pct(meta.percentual.gordura)} />
+        {nota}
+      </div>
+    );
+  }
   return (
     <div className="c-pc-dia" role="status">
       <span className="c-pc-dia-kcal">
@@ -1571,11 +1709,20 @@ function TotalDoDia({ conteudo, porCem }: { conteudo: ConteudoProtocolo; porCem:
       <span>
         Gordura <strong>{gramasDeMacro(t.gordura)} g</strong>
       </span>
-      <small className="c-pc-dia-nota">
-        Só os alimentos da tabela{temVersoes ? "; nas refeições com versões, conta a primeira" : ""}. Energia = 4×proteína + 9×gordura + 4×carboidrato
-        disponível + 2×fibra, a mesma do Cálculos.
-      </small>
+      {nota}
     </div>
+  );
+}
+
+function LinhaDaMeta({ nome, prescrito, meta, detalhe }: { nome: string; prescrito: number | null; meta: number | null; detalhe: string | null }) {
+  return (
+    <span>
+      {nome}
+      <strong>
+        {gramasDeMacro(prescrito)} {meta !== null && <small>de {gramasDeMacro(meta)} g</small>}
+      </strong>
+      {detalhe && <small>{detalhe}</small>}
+    </span>
   );
 }
 

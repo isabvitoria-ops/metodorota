@@ -4,12 +4,13 @@
  * carrega do computador. Tudo guardado neste navegador, nas mesmas chaves da
  * ferramenta antiga (ver nutri/meusAlimentos.mjs e nutri/tabelaImportada.mjs).
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { opcaoAtiva } from "./motor/dieta.mjs";
 import { excluirAlimento, excluirGrupo, listarAlimentos, listarGrupos, salvarAlimento, salvarGrupo } from "./motor/meusAlimentos.mjs";
 import { apagarTabela, importarTabela, lerTabela } from "./motor/tabelaImportada.mjs";
 import type { Dieta } from "./estado";
 import { base, mostrar, type ItemDaDieta } from "./tabela";
+import { apagarDaConta, guardarNaConta, levarParaAConta, trazerDaConta } from "./meusNaConta";
 import { Avisos, BotaoConfirmar, CampoSelecao, CampoTexto, Grade, Secao } from "./ui";
 
 type Meu = {
@@ -32,7 +33,7 @@ const CAMPOS: [keyof Meu, string][] = [
   ["fibra_alimentar", "Fibra (g)"],
 ];
 
-function FormularioDeAlimento({ existente, aoFechar }: { existente: Meu | null; aoFechar: (salvou: boolean) => void }) {
+function FormularioDeAlimento({ existente, aoFechar }: { existente: Meu | null; aoFechar: (salvo: Meu | null) => void }) {
   const texto = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v).replace(".", ","));
   const [nome, definirNome] = useState(existente?.nome ?? "");
   const [valores, definirValores] = useState<Record<string, string>>(() =>
@@ -66,7 +67,7 @@ function FormularioDeAlimento({ existente, aoFechar }: { existente: Meu | null; 
           className="c-botao c-botao-pequeno"
           onClick={() => {
             try {
-              salvarAlimento({
+              const salvo = salvarAlimento({
                 id: existente?.id,
                 nome,
                 grupo: "Meus alimentos",
@@ -76,7 +77,7 @@ function FormularioDeAlimento({ existente, aoFechar }: { existente: Meu | null; 
                   .map((l) => l.split("="))
                   .map(([n, g]) => ({ nome: (n ?? "").trim(), gramas: (g ?? "").trim() })),
               });
-              aoFechar(true);
+              aoFechar(salvo as Meu);
             } catch (e) {
               definirErro(e instanceof Error ? e.message : String(e));
             }
@@ -84,7 +85,7 @@ function FormularioDeAlimento({ existente, aoFechar }: { existente: Meu | null; 
         >
           Salvar alimento
         </button>
-        <button type="button" className="c-link" onClick={() => aoFechar(false)}>
+        <button type="button" className="c-link" onClick={() => aoFechar(null)}>
           Cancelar
         </button>
       </div>
@@ -100,6 +101,32 @@ export function MeusAlimentos({ dieta, aoMudar }: { dieta: Dieta; aoMudar: () =>
   const [nomeGrupo, definirNomeGrupo] = useState("");
   const [aviso, definirAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
+  // Os ids que estão na conta (null enquanto não sei, ou sem conexão).
+  const [naConta, definirNaConta] = useState<ReadonlySet<string> | null>(null);
+  const [levando, definirLevando] = useState(false);
+  const comId = (id: string, sim: boolean) =>
+    definirNaConta((atual) => {
+      if (!atual) return atual;
+      const novo = new Set(atual);
+      if (sim) novo.add(id);
+      else novo.delete(id);
+      return novo;
+    });
+  useEffect(() => {
+    let vivo = true;
+    trazerDaConta()
+      .then((ids) => {
+        if (!vivo) return;
+        definirNaConta(ids);
+        definirTique((t) => t + 1);
+        aoMudar();
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const meus = listarAlimentos() as Meu[];
   const grupos = listarGrupos() as Grupo[];
@@ -109,6 +136,7 @@ export function MeusAlimentos({ dieta, aoMudar }: { dieta: Dieta; aoMudar: () =>
     definirTique((t) => t + 1);
     aoMudar();
   };
+  const soAqui = naConta ? meus.filter((a) => !naConta.has(a.id)).length : 0;
   const comItens = dieta.refeicoes
     .map((r) => ({ nome: r.nome, itens: (opcaoAtiva(r) as { itens: ItemDaDieta[] }).itens }))
     .filter((r) => r.itens.length);
@@ -145,9 +173,16 @@ export function MeusAlimentos({ dieta, aoMudar }: { dieta: Dieta; aoMudar: () =>
         {editando && (
           <FormularioDeAlimento
             existente={editando === "novo" ? null : editando}
-            aoFechar={(salvou) => {
+            aoFechar={(salvo) => {
               definirEditando(null);
-              if (salvou) recarregar();
+              if (!salvo) return;
+              recarregar();
+              // Na conta também; sem internet, fica no navegador e o
+              // "Levar para a minha conta" aparece para subir depois.
+              comId(salvo.id, false);
+              guardarNaConta(salvo)
+                .then(() => comId(salvo.id, true))
+                .catch(() => undefined);
             }}
           />
         )}
@@ -194,6 +229,41 @@ export function MeusAlimentos({ dieta, aoMudar }: { dieta: Dieta; aoMudar: () =>
         )}
 
         <h4 className="c-calc-subtitulo">Meus alimentos</h4>
+        {naConta && soAqui > 0 && (
+          <div className="c-cx-conta">
+            <p>
+              <strong>Seus alimentos agora ficam na sua conta.</strong> Aparecem no protocolo e no Cálculos em qualquer aparelho, e
+              não somem se o navegador for limpo.
+            </p>
+            <p>
+              {soAqui === 1
+                ? "1 alimento está só neste navegador e vai para a conta com um toque:"
+                : `${soAqui} alimentos estão só neste navegador e vão para a conta com um toque:`}{" "}
+              <button
+                type="button"
+                className="c-botao c-botao-pequeno"
+                disabled={levando}
+                onClick={() => {
+                  definirLevando(true);
+                  levarParaAConta()
+                    .then((ids) => {
+                      ids.forEach((id) => comId(id, true));
+                      definirAviso({ texto: ids.length === 1 ? "1 alimento foi para a sua conta." : `${ids.length} alimentos foram para a sua conta.` });
+                    })
+                    .catch((e: unknown) =>
+                      definirAviso({ texto: e instanceof Error ? e.message : "Não consegui levar para a conta agora. Tente de novo.", erro: true }),
+                    )
+                    .finally(() => definirLevando(false));
+                }}
+              >
+                {levando ? "Levando…" : "Levar para a minha conta"}
+              </button>
+            </p>
+          </div>
+        )}
+        {naConta && soAqui === 0 && meus.length > 0 && (
+          <p className="c-calc-dica">Seus alimentos estão na sua conta: aparecem em qualquer aparelho.</p>
+        )}
         {meus.length === 0 ? (
           <p className="c-calc-dica">Nenhum alimento seu ainda.</p>
         ) : (
@@ -220,6 +290,9 @@ export function MeusAlimentos({ dieta, aoMudar }: { dieta: Dieta; aoMudar: () =>
                     aoConfirmar={() => {
                       excluirAlimento(a.id);
                       recarregar();
+                      apagarDaConta(a.id)
+                        .then(() => comId(a.id, false))
+                        .catch(() => undefined);
                     }}
                   />
                 </div>
