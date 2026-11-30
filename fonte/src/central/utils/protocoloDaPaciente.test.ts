@@ -93,3 +93,23 @@ test("resumo: mostra só o que existe", () => {
     "Atualizado em 08/11/2026 · versão 3 · 2 refeições",
   );
 });
+
+test("a tela abre na próxima refeição; depois da última, na primeira de amanhã", async () => {
+  const { refeicaoParaAbrir } = await import("./protocoloDaPaciente.ts");
+  const r = (nome: string, horario?: string) => ({ nome, horario, opcoes: [] });
+  const dia = [r("Café", "07:30"), r("Almoço", "12:30"), r("Jantar", "19:30")];
+  assert.deepEqual(refeicaoParaAbrir(dia, 11 * 60 + 40), { indice: 1, amanha: false });
+  assert.deepEqual(refeicaoParaAbrir(dia, 22 * 60), { indice: 0, amanha: true });
+  // Sem horário (ou com um só), nada fecha: tudo aberto, como antes.
+  assert.equal(refeicaoParaAbrir([r("Café"), r("Almoço")], 10 * 60), null);
+  assert.equal(refeicaoParaAbrir([r("Café", "07:30"), r("Almoço")], 10 * 60), null);
+});
+
+test("a refeição fechada mostra os primeiros alimentos", async () => {
+  const { resumoDaRefeicao } = await import("./protocoloDaPaciente.ts");
+  assert.equal(resumoDaRefeicao([{ alimento: "Pão" }, { alimento: "Ovo" }]), "Pão, Ovo");
+  assert.equal(
+    resumoDaRefeicao([{ alimento: "A" }, { alimento: "B" }, { alimento: "C" }, { alimento: "D" }, { alimento: "E" }]),
+    "A, B, C e mais 2",
+  );
+});

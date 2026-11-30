@@ -19,6 +19,8 @@ import {
   iconeDaRefeicao,
   partirSubstituicao,
   proximaRefeicao,
+  refeicaoParaAbrir,
+  resumoDaRefeicao,
   resumoDoProtocolo,
 } from "@/central/utils/protocoloDaPaciente";
 import { repositorio } from "@/central/dados/repositorio";
@@ -121,6 +123,22 @@ export function Protocolo() {
   // Recalculado a cada vez que a tela é montada: a paciente abre o app na hora de comer.
   const proxima = useMemo(() => proximaRefeicao(refeicoes, minutosDeAgora()), [refeicoes]);
 
+  // Abrir na próxima refeição (30/11/2026): ela abre a tela para saber o que
+  // comer agora. A próxima vem aberta e as outras fechadas numa linha; "Ver o
+  // dia todo" abre tudo. Sem horários, nada fecha (abrir = null).
+  const abrir = useMemo(() => refeicaoParaAbrir(refeicoes, minutosDeAgora()), [refeicoes]);
+  const [diaTodo, definirDiaTodo] = useState(false);
+  const [abertas, definirAbertas] = useState<Set<number>>(() => new Set());
+  const fechada = (i: number) => abrir !== null && !diaTodo && i !== abrir.indice && !abertas.has(i);
+  const abrirRefeicao = (i: number) => definirAbertas((antes) => new Set(antes).add(i));
+  const rolou = useRef(false);
+  useEffect(() => {
+    if (rolou.current || abrir === null || refeicoes.length === 0) return;
+    rolou.current = true;
+    // Um quadro depois, para a refeição já estar na tela.
+    requestAnimationFrame(() => document.getElementById(`prot-refeicao-${abrir.indice}`)?.scrollIntoView({ block: "start" }));
+  }, [abrir, refeicoes.length]);
+
   const secoes = useMemo(() => {
     if (!conteudo) return [];
     return [
@@ -221,7 +239,13 @@ export function Protocolo() {
                     type="button"
                     className={`c-prot-nav-item ${visivel === s.id ? "c-prot-nav-item--ativo" : ""}`}
                     aria-current={visivel === s.id ? "true" : undefined}
-                    onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    onClick={() => {
+                      const m = /^prot-refeicao-(\d+)$/.exec(s.id);
+                      if (m) abrirRefeicao(Number(m[1]));
+                      requestAnimationFrame(() =>
+                        document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                      );
+                    }}
                   >
                     {s.rotulo}
                   </button>
@@ -251,12 +275,21 @@ export function Protocolo() {
                 id={`prot-refeicao-${i}`}
                 refeicao={refeicao}
                 proxima={proxima === i}
+                amanha={abrir?.amanha === true && abrir.indice === i}
+                fechada={fechada(i)}
+                aoAbrir={() => abrirRefeicao(i)}
                 chaveDasOpcoes={chaveDasOpcoes(acesso.perfilId)}
                 naoLidas={naoLidasDaRefeicao(resumo, refeicao.nome)}
                 aoConversar={() => definirConversa(refeicao)}
                 caseiras={conteudo.medidasCaseiras === true}
               />
             ))}
+
+            {refeicoes.some((_, i) => fechada(i)) && (
+              <button type="button" className="c-prot-dia-todo" onClick={() => definirDiaTodo(true)}>
+                Ver o dia todo
+              </button>
+            )}
 
             {areaLigada(acesso, "trocas") && (
               <button type="button" className="c-prot-troca" onClick={() => navegar(rotas.trocas)}>
@@ -351,6 +384,9 @@ function Refeicao({
   id,
   refeicao,
   proxima,
+  amanha = false,
+  fechada = false,
+  aoAbrir,
   chaveDasOpcoes: chave,
   naoLidas,
   aoConversar,
@@ -359,6 +395,11 @@ function Refeicao({
   id: string;
   refeicao: RefeicaoProtocolo;
   proxima: boolean;
+  /** Depois da última refeição do dia: esta é a primeira de amanhã. */
+  amanha?: boolean;
+  /** Fechada numa linha (não é a que a tela abriu). Um toque abre. */
+  fechada?: boolean;
+  aoAbrir?: () => void;
   chaveDasOpcoes: string;
   naoLidas: number;
   aoConversar: () => void;
@@ -382,15 +423,33 @@ function Refeicao({
     guardar(chave, { ...(lerGuardado<Record<string, string>>(chave) ?? {}), [refeicao.nome]: rotulo });
   }
 
+  if (fechada) {
+    return (
+      <section id={id} className="c-prot-refeicao c-prot-refeicao--fechada">
+        <button type="button" className="c-prot-fechada" aria-expanded="false" onClick={aoAbrir}>
+          <span className="c-prot-refeicao-icone" aria-hidden="true">
+            <Icone nome={iconeDaRefeicao(refeicao.nome)} tamanho={20} />
+          </span>
+          <span className="c-prot-fechada-texto">
+            {refeicao.horario && <span className="c-prot-fechada-hora">{refeicao.horario}</span>}
+            <span className="c-prot-fechada-nome">{refeicao.nome}</span>
+            <span className="c-prot-fechada-resumo">{resumoDaRefeicao(opcao.itens)}</span>
+          </span>
+          <Icone nome="seta" tamanho={18} aria-hidden="true" />
+        </button>
+      </section>
+    );
+  }
+
   return (
-    <section id={id} className={`c-prot-refeicao ${proxima ? "c-prot-refeicao--proxima" : ""}`}>
+    <section id={id} className={`c-prot-refeicao ${proxima || amanha ? "c-prot-refeicao--proxima" : ""}`}>
       <header className="c-prot-refeicao-topo">
         <span className="c-prot-refeicao-icone" aria-hidden="true">
           <Icone nome={iconeDaRefeicao(refeicao.nome)} tamanho={20} />
         </span>
         <div className="c-prot-refeicao-nome">
           <h2>{refeicao.nome}</h2>
-          {(refeicao.horario || proxima) && (
+          {(refeicao.horario || proxima || amanha) && (
             <p>
               {refeicao.horario && (
                 <span className="c-prot-horario">
@@ -399,6 +458,7 @@ function Refeicao({
                 </span>
               )}
               {proxima && <span className="c-prot-selo">Próxima</span>}
+              {amanha && !proxima && <span className="c-prot-selo">Amanhã</span>}
             </p>
           )}
         </div>
@@ -497,6 +557,39 @@ function Item({ item, caseiras }: { item: ItemProtocolo; caseiras: boolean }) {
   // A medida escolhida no seletor (plano em medidas caseiras) ou, se ela só
   // escreveu "1 colher sopa" na quantidade, o utensílio lido do texto.
   const medida = caseiras && item.medida ? item.medida : medidaDoTexto(item.quantidade);
+
+  // "Escolha 1": as opções do grupo, uma embaixo da outra, com "ou" entre
+  // elas. Sem opção nenhuma escrita, volta a ser um alimento comum.
+  if (item.escolhaUm && trocas.length > 0) {
+    return (
+      <li className="c-prot-item c-prot-escolha">
+        <div className="c-prot-item-linha">
+          <span className="c-prot-item-nome">{item.alimento}</span>
+          <span className="c-prot-escolha-etiqueta">escolha 1</span>
+        </div>
+        {item.imagem && <FotoInline item={item} />}
+        <ul className="c-prot-escolha-opcoes" aria-label={`Escolha uma opção de ${item.alimento}`}>
+          {trocas.map((troca, i) => {
+            const { alimento, quantidade } = partirSubstituicao(troca);
+            return (
+              <li key={i}>
+                {i > 0 && <span className="c-prot-escolha-ou" aria-hidden="true">ou</span>}
+                <span className="c-prot-escolha-opcao">
+                  <span>{alimento}</span>
+                  {quantidade && <strong>{quantidade}</strong>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        {item.link && (
+          <a href={item.link} target="_blank" rel="noreferrer noopener" className="c-link-externo c-prot-item-link">
+            <Icone nome="link" tamanho={13} /> Ver produto
+          </a>
+        )}
+      </li>
+    );
+  }
 
   return (
     <li className="c-prot-item">

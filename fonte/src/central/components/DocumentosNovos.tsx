@@ -148,7 +148,7 @@ export function DocumentoTrocas({ paciente, conteudo }: { paciente: string; cont
                           <strong>{item.alimento}</strong>
                           {opcao && <small className="doc-tr-opcao">{opcao}</small>}
                         </td>
-                        <td>{item.quantidade || "—"}</td>
+                        <td>{item.escolhaUm && trocas.length ? "escolha 1" : item.quantidade || "—"}</td>
                         <td>
                           {trocas.length
                             ? trocas.map((t, z) => {
