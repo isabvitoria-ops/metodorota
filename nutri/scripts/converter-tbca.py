@@ -28,12 +28,18 @@ import sys
 
 import openpyxl
 
-# Coluna da planilha -> nome interno. O que não está aqui não é importado:
-# a ferramenta calcula com estes, e carregar 45 colunas para usar 13 só
-# engorda o que fica na memória do navegador dela.
+# Coluna da planilha -> nome interno. Estas são obrigatórias: sem elas o
+# conversor para, porque uma coluna que mudou de nome sairia como "sem
+# informação" em todos os alimentos de uma vez.
+#
+# CARBOIDRATO (análise MARVIA × Amplinutri, R3, 30/11/2026): a TBCA traz o
+# carboidrato TOTAL e o DISPONÍVEL. Antes este conversor gravava o
+# disponível no campo "carboidrato", que na TACO e no IBGE é o total — e um
+# plano com as duas tabelas somava as duas coisas no mesmo número. Agora
+# são dois campos: "carboidrato" (total) e "carboidrato_disponivel".
 COLUNAS = {
     "Energia (kcal)": "energia_kcal",
-    "Carboidrato disponível (g)": "carboidrato",
+    "Carboidrato disponível (g)": "carboidrato_disponivel",
     "Proteína (g)": "proteina",
     "Lipídios (g)": "lipideos",
     "Fibra alimentar (g)": "fibra_alimentar",
@@ -46,6 +52,43 @@ COLUNAS = {
     "Zinco (mg)": "zinco",
     "Vitamina C (mg)": "vitamina_c",
 }
+
+# R7: os outros nutrientes da TBCA, reconhecidos pelo começo do nome da
+# coluna (sem acento, sem a unidade). São opcionais: a planilha é uma
+# seleção dela, e coluna que não existir só não entra. O conversor diz,
+# no fim, o que achou e o que não achou — nada é adivinhado em silêncio.
+OPCIONAIS = [
+    ("carboidrato total", "carboidrato"),
+    ("alcool", "alcool"),
+    ("fosforo", "fosforo"),
+    ("cobre", "cobre"),
+    ("manganes", "manganes"),
+    ("selenio", "selenio"),
+    ("vitamina a (rae)", "vitamina_a_rae"),
+    ("vitamina a", "vitamina_a_rae"),
+    ("retinol", "retinol"),
+    ("tiamina", "tiamina"),
+    ("riboflavina", "riboflavina"),
+    ("niacina", "niacina"),
+    ("vitamina b6", "piridoxina"),
+    ("piridoxina", "piridoxina"),
+    ("vitamina b12", "vitamina_b12"),
+    ("equivalente de folato", "folato"),
+    ("folato", "folato"),
+    ("vitamina d", "vitamina_d"),
+    ("alfa-tocoferol", "vitamina_e"),
+    ("vitamina e", "vitamina_e"),
+    ("acidos graxos saturados", "ag_saturados"),
+    ("acidos graxos monoinsaturados", "ag_monoinsaturados"),
+    ("acidos graxos poliinsaturados", "ag_poliinsaturados"),
+    ("acidos graxos trans", "ag_trans"),
+]
+
+
+def sem_acento(t):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(t)) if unicodedata.category(c) != "Mn").lower().strip()
+
 
 SEM_VALOR = {"tr", "na", "-", "", "nd"}
 
@@ -96,6 +139,20 @@ def converter(caminho_xlsx):
     linhas = list(ws.iter_rows(values_only=True))
     cabecalho = [str(c).strip() if c is not None else "" for c in linhas[0]]
     onde = {nome: cabecalho.index(nome) for nome in COLUNAS if nome in cabecalho}
+    # As opcionais: a primeira coluna cujo nome começa com o padrão. Uma
+    # chave só entra uma vez (vitamina A RAE antes de "vitamina a").
+    opcionais = {}
+    usadas = set(onde.values())
+    for padrao, chave in OPCIONAIS:
+        if chave in opcionais.values():
+            continue
+        for i, c in enumerate(cabecalho):
+            if i in usadas:
+                continue
+            if sem_acento(c).startswith(padrao):
+                opcionais[i] = chave
+                usadas.add(i)
+                break
     faltando = [nome for nome in COLUNAS if nome not in onde]
     if faltando:
         # Parar é melhor que importar meia tabela: uma coluna que mudou de
@@ -128,6 +185,8 @@ def converter(caminho_xlsx):
         }
         for coluna, chave in COLUNAS.items():
             alimento[chave] = numero(linha[onde[coluna]])
+        for i, chave in opcionais.items():
+            alimento[chave] = numero(linha[i]) if i < len(linha) else None
         alimentos.append(alimento)
 
     notas = [
@@ -139,8 +198,13 @@ def converter(caminho_xlsx):
     licenca = next((n for n in notas if "licen" in n.lower()), "")
     obtido = next((n for n in notas if "consulta em" in n), "")
 
+    achadas = sorted(set(opcionais.values()))
+    nao_achadas = sorted({chave for _, chave in OPCIONAIS} - set(achadas))
     return {
+        "relatorio": {"opcionais_achados": achadas, "opcionais_nao_achados": nao_achadas},
         "fonte": {
+            # 2 = carboidrato total e disponível em campos separados (R3).
+            "formato": 2,
             "sigla": "TBCA",
             "nome": "Tabela Brasileira de Composição de Alimentos (USP/FoRC)",
             "versao": "7.3",
@@ -156,9 +220,14 @@ def main():
     if len(sys.argv) != 3:
         raise SystemExit("uso: converter-tbca.py <planilha.xlsx> <saida.json>")
     tabela = converter(sys.argv[1])
+    relatorio = tabela["relatorio"]
     with open(sys.argv[2], "w", encoding="utf-8") as saida:
-        json.dump(tabela, saida, ensure_ascii=False, indent=1)
+        json.dump({k: v for k, v in tabela.items() if k != "relatorio"}, saida, ensure_ascii=False, indent=1)
 
+    rel = relatorio
+    print("Nutrientes a mais encontrados: " + (", ".join(rel["opcionais_achados"]) or "nenhum"))
+    if rel["opcionais_nao_achados"]:
+        print("Não achei na planilha (ficam sem dado): " + ", ".join(rel["opcionais_nao_achados"]))
     com_medida = sum(1 for a in tabela["alimentos"] if a["medidas"])
     sem_kcal = [a["nome"] for a in tabela["alimentos"] if a["energia_kcal"] is None]
     print(f"{len(tabela['alimentos'])} alimentos, {com_medida} com medida caseira.")

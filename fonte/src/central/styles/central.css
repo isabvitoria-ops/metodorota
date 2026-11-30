@@ -7042,6 +7042,30 @@ textarea.c-campo:focus {
   cursor: pointer;
 }
 
+/* "Ver nutrientes" (análise MARVIA × Amplinutri, R11). */
+.c-cx-acoes-item { white-space: nowrap; }
+.central .c-cx-ver {
+  width: 26px;
+  height: 26px;
+  margin-right: 2px;
+  border: 1px solid var(--marca-azul-medio);
+  border-radius: 50%;
+  background: none;
+  color: var(--marca-azul-profundo);
+  font: italic 700 13px/1 Georgia, serif;
+  cursor: pointer;
+}
+.central .c-cx-ver[aria-expanded="true"] { background: var(--marca-gelo); }
+.c-cx-linha-nutrientes > td { background: var(--marca-marfim); }
+.c-ver-nutrientes { padding: 6px 0; max-width: 640px; }
+.c-ver-nutrientes-titulo { margin: 0 0 6px; font-weight: 700; color: var(--marca-azul-profundo); }
+.c-cx-rodape-opcao { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 8px 0 4px; }
+/* As linhas da tabela do dia × DRIs: a palavra diz a situação; a cor só reforça. */
+.c-dri-abaixo td:nth-child(5),
+.c-dri-acima-do-limite td:nth-child(5) { color: var(--marca-cereja); font-weight: 700; }
+.c-dri-perto td:nth-child(5) { color: var(--marca-nanquim); }
+.c-dri-atingido td:nth-child(5) { color: var(--marca-folha); font-weight: 700; }
+
 .central .c-cx-x:hover {
   background: var(--primary-soft);
   color: var(--danger);

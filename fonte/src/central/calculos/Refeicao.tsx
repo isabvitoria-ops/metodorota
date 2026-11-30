@@ -29,6 +29,7 @@ import {
   type Medida,
 } from "./tabela";
 import { BotaoConfirmar } from "./ui";
+import { VerNutrientes } from "./VerNutrientes";
 
 export const MACROS: [string, string, number][] = [
   ["energia_kcal", "kcal", 0],
@@ -172,6 +173,8 @@ export function CartaoRefeicao({
   const [renomeando, definirRenomeando] = useState<number | null>(null);
   const [rotuloNovo, definirRotuloNovo] = useState("");
   const [criandoMedida, definirCriandoMedida] = useState<{ codigo: string; nome: string } | null>(null);
+  // "Ver nutrientes" (R11): da opção inteira ou de um alimento (índice).
+  const [nutrientesDe, definirNutrientesDe] = useState<"opcao" | number | null>(null);
   const iO = refeicao.opcaoAtiva ?? 0;
   const opcao = opcaoAtiva(refeicao) as { rotulo: string; itens: ItemDaDieta[] };
   const ehSecundaria = iO !== 0 && refeicao.opcoes.length > 1;
@@ -244,6 +247,16 @@ export function CartaoRefeicao({
       </div>
     );
   }
+
+  // ---- "Ver nutrientes" (R11) e a faixa entre as opções (R10) ----
+  const faixaDasOpcoes = (() => {
+    if (refeicao.opcoes.length < 2) return null;
+    const kcals = refeicao.opcoes
+      .map((o) => somaDoNutriente(o.itens ?? [], "energia_kcal").total)
+      .filter((v): v is number => v !== null);
+    if (kcals.length < 2) return null;
+    return { min: Math.min(...kcals), max: Math.max(...kcals), media: kcals.reduce((a, b) => a + b, 0) / kcals.length, n: kcals.length };
+  })();
 
   // ---- números: célula por célula, recalculados a cada mudança ----
   const somaOpcao = MACROS.map(([chave]) => somaDoNutriente(opcao.itens, chave));
@@ -489,7 +502,17 @@ export function CartaoRefeicao({
                         </td>
                       );
                     })}
-                    <td>
+                    <td className="c-cx-acoes-item">
+                      <button
+                        type="button"
+                        className="c-cx-ver"
+                        aria-expanded={nutrientesDe === iI}
+                        aria-label={`Ver nutrientes de ${item.nome}`}
+                        title="Ver nutrientes deste alimento"
+                        onClick={() => definirNutrientesDe(nutrientesDe === iI ? null : iI)}
+                      >
+                        i
+                      </button>
                       <button
                         type="button"
                         className="c-cx-x"
@@ -501,6 +524,13 @@ export function CartaoRefeicao({
                       </button>
                     </td>
                   </tr>,
+                  nutrientesDe === iI ? (
+                    <tr key={`v-${iI}`} className="c-cx-linha-nutrientes">
+                      <td colSpan={5 + MACROS.length}>
+                        <VerNutrientes titulo={`Nutrientes de ${a ? a.nome : item.nome} · ${mostrar(g, 0)} g`} itens={[item]} />
+                      </td>
+                    </tr>
+                  ) : null,
                   ...(item.verSubstitutos
                     ? [
                         ...(item.substitutos ?? []).map((sub, iS) => {
@@ -635,6 +665,28 @@ export function CartaoRefeicao({
               )}
             </tfoot>
           </table>
+        </div>
+      )}
+
+      {(faixaDasOpcoes || opcao.itens.length > 0) && (
+        <div className="c-cx-rodape-opcao">
+          {faixaDasOpcoes && (
+            <p className="c-calc-dica">
+              Entre as {faixaDasOpcoes.n} opções: <strong>{mostrar(faixaDasOpcoes.min, 0)} a {mostrar(faixaDasOpcoes.max, 0)} kcal</strong> · média{" "}
+              {mostrar(faixaDasOpcoes.media, 0)} kcal. O total do dia conta a opção aberta.
+            </p>
+          )}
+          {opcao.itens.length > 0 && (
+            <button
+              type="button"
+              className="c-link"
+              aria-expanded={nutrientesDe === "opcao"}
+              onClick={() => definirNutrientesDe(nutrientesDe === "opcao" ? null : "opcao")}
+            >
+              {nutrientesDe === "opcao" ? "Fechar nutrientes" : "Ver nutrientes desta opção"}
+            </button>
+          )}
+          {nutrientesDe === "opcao" && <VerNutrientes titulo={`Nutrientes de ${refeicao.nome} · ${opcao.rotulo}`} itens={opcao.itens} />}
         </div>
       )}
 

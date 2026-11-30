@@ -60,6 +60,8 @@ export function apagarTabela() {
 const NUTRIENTES = [
   "energia_kcal",
   "carboidrato",
+  // Formato 2 do conversor (R3, 30/11/2026): o disponível em campo próprio.
+  "carboidrato_disponivel",
   "proteina",
   "lipideos",
   "fibra_alimentar",
@@ -71,6 +73,26 @@ const NUTRIENTES = [
   "magnesio",
   "zinco",
   "vitamina_c",
+  // R7: os outros nutrientes da TBCA, quando a planilha dela os tiver.
+  "alcool",
+  "fosforo",
+  "cobre",
+  "manganes",
+  "selenio",
+  "vitamina_a_rae",
+  "retinol",
+  "tiamina",
+  "riboflavina",
+  "niacina",
+  "piridoxina",
+  "vitamina_b12",
+  "folato",
+  "vitamina_d",
+  "vitamina_e",
+  "ag_saturados",
+  "ag_monoinsaturados",
+  "ag_poliinsaturados",
+  "ag_trans",
 ];
 
 /**
@@ -121,6 +143,13 @@ export function conferirTabela(dados) {
       medidas: [],
     };
     for (const chave of NUTRIENTES) alimento[chave] = numero(bruto?.[chave]);
+    // Arquivo antigo (formato 1): o "carboidrato" dele É o disponível — o
+    // conversor gravava assim. Passa para o campo certo, e o total fica sem
+    // dado até ela gerar o arquivo de novo.
+    if (Number(fonte.formato ?? 1) < 2) {
+      alimento.carboidrato_disponivel = alimento.carboidrato;
+      alimento.carboidrato = null;
+    }
 
     for (const m of bruto?.medidas ?? []) {
       const nomeM = String(m?.nome ?? "").trim();

@@ -203,10 +203,15 @@ export function valorDe(alimento: Alimento | null | undefined, chave: string): n
 export function energiaDoAlimento(alimento: Alimento | null | undefined) {
   if (!alimento) return null;
   const v = (chave: string) => valorDaTabela(alimento, chave);
+  // TBCA (importada): o disponível vem pronto, em campo próprio (R3). Tabela
+  // carregada antes do formato 2 ainda pode ter só o "carboidrato" — que
+  // nela já era o disponível (conferirTabela passa para o campo certo; isto
+  // cobre o que já estava guardado no navegador).
+  const disponivelPronto = alimento.fonte === "importada" ? (v("carboidrato_disponivel") ?? v("carboidrato")) : null;
   return energiaPadronizada({
     proteina: v("proteina"),
     lipideos: v("lipideos"),
-    carboidrato: v("carboidrato"),
+    carboidrato: alimento.fonte === "importada" ? disponivelPronto : v("carboidrato"),
     fibra: v("fibra_alimentar"),
     alcool: v("alcool"),
     choJaDisponivel: alimento.fonte === "importada" || alimento.fonte === "meu",

@@ -45,7 +45,8 @@ test("vírgula decimal é lida, e texto que não é número vira nulo", () => {
     ...arquivo,
     alimentos: [{ ...arquivo.alimentos[0], carboidrato: "71,7", ferro: "tr", zinco: "NA" }],
   });
-  assert.equal(alimentos[0].carboidrato, 71.7);
+  // Arquivo do formato 1: o "carboidrato" dele é o disponível (R3).
+  assert.equal(alimentos[0].carboidrato_disponivel, 71.7);
   assert.equal(alimentos[0].ferro, null);
   assert.equal(alimentos[0].zinco, null);
 });
@@ -127,4 +128,22 @@ test("a citação e a licença viajam junto com os dados", () => {
   const { fonte } = conferirTabela(arquivo);
   assert.equal(fonte.licenca, "CC BY-NC-ND 4.0");
   assert.equal(fonte.nome, "Tabela Brasileira");
+});
+
+test("R3: arquivo antigo tinha o disponível no campo 'carboidrato'; passa para o campo certo", () => {
+  const { alimentos } = conferirTabela(arquivo);
+  assert.equal(alimentos[0].carboidrato_disponivel, 71.7);
+  assert.equal(alimentos[0].carboidrato, null);
+});
+
+test("R3/R7: arquivo do formato 2 traz total e disponível separados, e os nutrientes a mais", () => {
+  const novo = {
+    fonte: { sigla: "TBCA", formato: 2 },
+    alimentos: [{ codigo: "X1", nome: "Teste", carboidrato: 20, carboidrato_disponivel: 15, selenio: 3, vitamina_d: 1 }],
+  };
+  const { alimentos } = conferirTabela(novo);
+  assert.equal(alimentos[0].carboidrato, 20);
+  assert.equal(alimentos[0].carboidrato_disponivel, 15);
+  assert.equal(alimentos[0].selenio, 3);
+  assert.equal(alimentos[0].vitamina_d, 1);
 });

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { FolhaDeDocumento } from "@/central/components/FolhaDeDocumento";
 import { porGramas, porQuilo } from "./motor/calculos.mjs";
 import { distribuicaoPadronizada } from "./motor/energia.mjs";
+import { MICROS, ROTULO_DA_SITUACAO, referenciaDe, situacao, type Sexo } from "./nutrientes";
 import { MEDIDA_GRAMA, gramasDoItem, itensDoDia, normalizarRefeicao, refeicaoNova } from "./motor/dieta.mjs";
 import type { Dieta, Refeicao } from "./estado";
 import { CartaoRefeicao, MACROS, type SugestaoAberta } from "./Refeicao";
@@ -26,35 +27,6 @@ import {
   type Medida,
 } from "./tabela";
 import { Avisos, BotaoConfirmar, CampoTexto, Grade, Pares, Secao } from "./ui";
-
-/**
- * Os micronutrientes que as tabelas trazem. Unidades das próprias tabelas
- * (ver nutri/scripts/extrair-taco.py e extrair-usda.py): minerais, vitaminas
- * do complexo B, vitamina C e colesterol em mg; retinol e vitamina A em µg;
- * ácidos graxos em g. O IBGE só traz os macros — nele tudo isto é "—".
- */
-const MICROS: { chave: string; nome: string; unidade: string; casas: number }[] = [
-  { chave: "sodio", nome: "Sódio", unidade: "mg", casas: 0 },
-  { chave: "potassio", nome: "Potássio", unidade: "mg", casas: 0 },
-  { chave: "calcio", nome: "Cálcio", unidade: "mg", casas: 0 },
-  { chave: "fosforo", nome: "Fósforo", unidade: "mg", casas: 0 },
-  { chave: "magnesio", nome: "Magnésio", unidade: "mg", casas: 0 },
-  { chave: "ferro", nome: "Ferro", unidade: "mg", casas: 1 },
-  { chave: "zinco", nome: "Zinco", unidade: "mg", casas: 1 },
-  { chave: "cobre", nome: "Cobre", unidade: "mg", casas: 2 },
-  { chave: "manganes", nome: "Manganês", unidade: "mg", casas: 2 },
-  { chave: "vitamina_c", nome: "Vitamina C", unidade: "mg", casas: 1 },
-  { chave: "vitamina_a_rae", nome: "Vitamina A (RAE)", unidade: "µg", casas: 0 },
-  { chave: "retinol", nome: "Retinol", unidade: "µg", casas: 0 },
-  { chave: "tiamina", nome: "Tiamina (B1)", unidade: "mg", casas: 2 },
-  { chave: "riboflavina", nome: "Riboflavina (B2)", unidade: "mg", casas: 2 },
-  { chave: "niacina", nome: "Niacina (B3)", unidade: "mg", casas: 1 },
-  { chave: "piridoxina", nome: "Piridoxina (B6)", unidade: "mg", casas: 2 },
-  { chave: "colesterol", nome: "Colesterol", unidade: "mg", casas: 0 },
-  { chave: "ag_saturados", nome: "Gordura saturada", unidade: "g", casas: 1 },
-  { chave: "ag_monoinsaturados", nome: "Gordura monoinsaturada", unidade: "g", casas: 1 },
-  { chave: "ag_poliinsaturados", nome: "Gordura poli-insaturada", unidade: "g", casas: 1 },
-];
 
 /** A dieta em texto, para colar no WhatsApp — com TODAS as opções. */
 function textoDaDieta(nome: string, dieta: Dieta): string {
@@ -219,10 +191,13 @@ export function AbaDieta({
   nome,
   dieta,
   mudarDieta,
+  corpo = {},
 }: {
   nome: string;
   dieta: Dieta;
   mudarDieta: (f: (d: Dieta) => Dieta) => void;
+  /** A composição corporal da ficha: sexo e idade escolhem as DRIs (R11). */
+  corpo?: Record<string, string>;
 }) {
   const [pronta, definirPronta] = useState(base.alimentos.length > 0);
   const [erro, definirErro] = useState<string | null>(null);
@@ -288,7 +263,18 @@ export function AbaDieta({
   const apoio = (chave: string, valor: number | null) =>
     dist ? `${mostrar(dist[chave], 0)}%` + (peso ? ` · ${mostrar(porQuilo(valor, peso) as number | null, 1)} g/kg` : "") : "";
 
-  const micros = MICROS.map((m) => ({ ...m, ...somaDoNutriente(todos, m.chave) }));
+  // R11: os nutrientes do dia × DRIs, pelo sexo e idade da ficha.
+  const sexo: Sexo | null = corpo["c-sexo"] === "masculino" ? "masculino" : corpo["c-sexo"] === "feminino" || !corpo["c-sexo"] ? "feminino" : null;
+  const idade = num(corpo["c-idade"]) || null;
+  const comDri = (chave: string) => referenciaDe(chave, sexo, idade);
+  const macrosComDri = [
+    { chave: "proteina", nome: "Proteína", unidade: "g", casas: 1 },
+    { chave: "carboidrato", nome: "Carboidrato total", unidade: "g", casas: 1 },
+    { chave: "fibra_alimentar", nome: "Fibra", unidade: "g", casas: 1 },
+  ];
+  const micros = [...macrosComDri, ...MICROS].map((m) => ({ ...m, ...somaDoNutriente(todos, m.chave), ref: comDri(m.chave) }));
+  const saturadaPct =
+    dist && soma.energia_kcal ? (((somaDoNutriente(todos, "ag_saturados").total ?? 0) * 9) / (soma.energia_kcal as number)) * 100 : null;
   const algumMicro = micros.some((m) => m.total !== null);
   const r = base.resumo;
 
@@ -372,7 +358,18 @@ export function AbaDieta({
         )}
 
         <details className="c-cx-detalhe" open={algumMicro}>
-          <summary>Micronutrientes do dia</summary>
+          <summary>Nutrientes do dia × recomendações (DRIs)</summary>
+          {idade === null || idade < 19 ? (
+            <p className="c-calc-dica">
+              Para comparar com as recomendações, preencha o <strong>sexo</strong> e a <strong>idade</strong> (19 anos ou mais) na aba Composição
+              corporal desta ficha.
+            </p>
+          ) : (
+            <p className="c-calc-dica">
+              Referências para {sexo === "masculino" ? "homem" : "mulher"} de {idade} anos (NASEM; sódio e potássio 2019; cálcio e vitamina D 2011).
+              Gestantes e lactantes têm valores próprios, que não estão aqui.
+            </p>
+          )}
           {todos.length === 0 ? (
             <p className="c-calc-dica">Monte as refeições para ver os micronutrientes.</p>
           ) : (
@@ -383,27 +380,46 @@ export function AbaDieta({
                     <tr>
                       <th scope="col">Nutriente</th>
                       <th scope="col">No dia</th>
-                      <th scope="col">Alimentos sem o dado</th>
+                      <th scope="col">Recomendado</th>
+                      <th scope="col">Limite (UL)</th>
+                      <th scope="col">% atingido</th>
+                      <th scope="col">Com o dado</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {micros.map((m) => (
-                      <tr key={m.chave}>
-                        <th scope="row">{m.nome}</th>
-                        <td>
-                          {m.total === null ? (m.tracos ? "Tr" : "—") : `${mostrar(m.total, m.casas)} ${m.unidade}`}
-                          {m.faltando ? " *" : ""}
-                        </td>
-                        <td>{m.faltando ? m.faltando : "—"}</td>
-                      </tr>
-                    ))}
+                    {micros.map((m) => {
+                      const st = situacao(m.total, m.ref);
+                      const comDado = todos.length - m.faltando - m.tracos;
+                      return (
+                        <tr key={m.chave} className={st ? `c-dri-${st}` : undefined}>
+                          <th scope="row">{m.nome}</th>
+                          <td>
+                            {m.total === null ? (m.tracos ? "Tr" : "—") : `${mostrar(m.total, m.casas)} ${m.unidade}`}
+                            {m.faltando ? " *" : ""}
+                          </td>
+                          <td>{m.ref?.recomendado != null ? `${mostrar(m.ref.recomendado, m.ref.recomendado % 1 ? 1 : 0)} ${m.unidade} (${m.ref.tipo})` : "—"}</td>
+                          <td>{m.ref?.limiteRotulo ?? (m.chave === "ag_saturados" ? "< 10% da energia" : m.chave === "colesterol" ? "o menor possível" : "—")}</td>
+                          <td>
+                            {m.chave === "ag_saturados" && saturadaPct !== null
+                              ? `${mostrar(saturadaPct, 0)}% da energia${saturadaPct >= 10 ? " · acima" : ""}`
+                              : m.total !== null && m.ref?.recomendado
+                                ? `${mostrar((m.total / m.ref.recomendado) * 100, 0)}%${st ? ` · ${ROTULO_DA_SITUACAO[st]}` : ""}`
+                                : st === "acima-do-limite"
+                                  ? ROTULO_DA_SITUACAO[st]
+                                  : "—"}
+                          </td>
+                          <td>{todos.length ? `${comDado} de ${todos.length}` : "—"}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
               <p className="c-calc-dica" style={{ marginTop: 8 }}>
-                Os mesmos dados das tabelas, somados com a mesma regra: o que a tabela não traz não entra como zero (*). A TACO
-                traz todos estes; o IBGE só os macros; a USDA traz sódio, potássio, cálcio, ferro, magnésio, zinco, vitamina C e
-                colesterol.
+                Os mesmos dados das tabelas, somados com a mesma regra: o que a tabela não traz não entra como zero (*), e “com o
+                dado” diz em quantos alimentos ele existe. O IBGE só traz os macros; a USDA traz sódio, potássio, cálcio, ferro,
+                magnésio, zinco, vitamina C e colesterol. Selênio, folato, B12 e vitaminas D e E a TACO não tem: aparecem com a TBCA
+                carregada (seção 5).
               </p>
             </>
           )}
