@@ -87,6 +87,23 @@ test("etapa 2: trocas calculadas pelo critério, e as escritas à mão continuam
   assert.deepEqual(substituicoesDoItem(comTroca, valor), ["Batata doce cozida - 250g", "Macarrão - 130g"]);
 });
 
+test("troca com quantidade escrita pela nutri: vale a dela, e a conta continua à mão", async () => {
+  const { substituicoesDoItem, gramasDaTroca, gramasDaTrocaPelaConta } = await import("./calculoDoProtocolo.ts");
+  const valor = (codigo: string, chave: string) => {
+    const t: Record<string, Record<string, number>> = { "taco:3": { energia_kcal: 128 }, "taco:88": { energia_kcal: 77 } };
+    return t[codigo]?.[chave] ?? null;
+  };
+  const arroz = itemDaTabela("taco:3", "Arroz", 150);
+  const troca = { codigo: "taco:88", nomeTabela: "Batata, doce, cozida", nome: "Batata doce cozida", gramas: 200 };
+  const item = { ...arroz, calculo: { ...arroz.calculo!, trocas: [troca], trocasEscritas: [] } };
+  assert.equal(gramasDaTroca(item, troca, valor), 200);
+  assert.equal(gramasDaTrocaPelaConta(item, troca, valor), 250);
+  assert.deepEqual(substituicoesDoItem(item, valor), ["Batata doce cozida - 200g"]);
+  // Mudou os gramas do arroz: a dela não muda.
+  const maisArroz = { ...item, calculo: { ...item.calculo, gramas: 300 } };
+  assert.deepEqual(substituicoesDoItem(maisArroz, valor), ["Batata doce cozida - 200g"]);
+});
+
 test("etapa 3: meta do dia vem da avaliação mais recente que tem energia", async () => {
   const { metaDaAvaliacao } = await import("./calculoDoProtocolo.ts");
   const { AVALIACAO_VAZIA } = await import("../types/protocolo.ts");
@@ -129,4 +146,16 @@ test("plano alimentar: perfil da avaliação e itens do dia no formato do Cálcu
   };
   // Só a primeira opção, como o total do dia; texto livre fica de fora.
   assert.deepEqual(itensDoPlano(conteudo as never), [{ codigo: "taco:3", quantidade: 135, medida: { nome: "g", gramas: 1 } }]);
+});
+
+test("medida personalizada: 100 g de pão de 50 g viram 2 pães, com o plural que ela escreveu", async () => {
+  const { comMedida, textoDaMedida } = await import("./calculoDoProtocolo.ts");
+  assert.equal(textoDaMedida(2, "pão", "pães"), "2 pães");
+  assert.equal(textoDaMedida(1, "pão", "pães"), "1 pão");
+  assert.equal(textoDaMedida(2, "bisnaguinha"), "2 bisnaguinha"); // sem plural escrito, fica como ela escreveu
+  const pao = itemDaTabela("taco:53", "Pão francês", 100);
+  const novo = comMedida(pao, 2, { nome: "pão", gramas: 50, plural: "pães", personalizada: true });
+  assert.equal(novo.quantidade, "2 pães (100 g)");
+  assert.equal(novo.calculo!.gramas, 100);
+  assert.deepEqual(novo.calculo!.medida, { nome: "pão", gramas: 50, plural: "pães", personalizada: true });
 });

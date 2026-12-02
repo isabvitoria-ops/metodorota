@@ -10,6 +10,7 @@ import type {
   OpcaoProtocolo,
   RefeicaoProtocolo,
   ResumoProtocolo,
+  TrocaDaTabela,
 } from "@/central/types/protocolo";
 import { AVALIACAO_VAZIA, CONTEUDO_VAZIO } from "@/central/types/protocolo";
 import { Link, useParams } from "react-router-dom";
@@ -28,6 +29,7 @@ import { alimentoPorId, base as baseDaTabela, etiquetaDaFonte, medidasComAGuarda
 import {
   comMedida,
   gramasDaTroca,
+  gramasDaTrocaPelaConta,
   itemDaTabela,
   macrosDoItem,
   itensDoPlano,
@@ -1443,14 +1445,18 @@ const ROTULO_DO_CRITERIO: Record<string, string> = {
  * (as mesmas medidas do Cálculos). Em medida, os gramas saem sozinhos e a
  * conta usa os gramas; a paciente lê "3 colheres de servir cheias (135 g)".
  */
+const PERSONALIZAR = "__personalizar__";
+
 function QuantidadeDaTabela({
   item,
   tabelaPronta,
   aoMudar,
+  aoPersonalizar,
 }: {
   item: ItemProtocolo;
   tabelaPronta: boolean;
   aoMudar: (novo: ItemProtocolo) => void;
+  aoPersonalizar: () => void;
 }) {
   const c = item.calculo!;
   const grama = { nome: "g", gramas: 1 };
@@ -1465,11 +1471,16 @@ function QuantidadeDaTabela({
         aria-label="Medida"
         value={atual.nome}
         onChange={(e) => {
-          const m = medidas.find((x) => x.nome === e.target.value);
+          if (e.target.value === PERSONALIZAR) {
+            aoPersonalizar();
+            return;
+          }
+          // A medida que ela criou guarda o plural dela; as da tabela vêm da lista.
+          const m = c.medida && c.medida.nome === e.target.value ? c.medida : medidas.find((x) => x.nome === e.target.value);
           if (!m) return;
-          // Troca de medida sem mudar o tamanho: 150 g viram 3,5 colheres, não 150 colheres.
-          const nova = m.nome === "g" ? Math.round(c.gramas) : Math.max(0.5, Math.round((c.gramas / m.gramas) * 2) / 2);
-          aoMudar(comMedida(item, nova, { nome: m.nome, gramas: m.gramas }));
+          const { nome, gramas } = m;
+          const daDela = c.medida === m ? { plural: c.medida.plural, personalizada: c.medida.personalizada } : {};
+          aoMudar(comMedida(item, quantidadeNaMedida(c.gramas, m), { nome, gramas, ...daDela }));
         }}
       >
         {medidas.map((m) => (
@@ -1477,6 +1488,7 @@ function QuantidadeDaTabela({
             {m.nome}
           </option>
         ))}
+        <option value={PERSONALIZAR}>Personalizar medida…</option>
       </select>
       {c.medida && <span className="c-pc-igual">= {gramasDeMedida(c.gramas)} g</span>}
     </span>
@@ -1484,6 +1496,137 @@ function QuantidadeDaTabela({
 }
 
 const gramasDeMedida = (g: number) => g.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
+/** Troca de medida sem mudar o tamanho: 150 g viram 3,5 colheres, não 150 colheres. */
+function quantidadeNaMedida(gramas: number, m: { nome: string; gramas: number }): number {
+  return m.nome === "g" ? Math.round(gramas) : Math.max(0.5, Math.round((gramas / m.gramas) * 2) / 2);
+}
+
+/**
+ * Medida que não está na tabela: ela dá o nome ("pão"), quantos gramas tem
+ * uma e, se quiser, o plural ("pães"). Fica guardada no alimento deste plano.
+ */
+function MedidaPersonalizada({
+  item,
+  aoMudar,
+  aoFechar,
+}: {
+  item: ItemProtocolo;
+  aoMudar: (novo: ItemProtocolo) => void;
+  aoFechar: () => void;
+}) {
+  const c = item.calculo!;
+  const atual = c.medida?.personalizada ? c.medida : null;
+  const [nome, definirNome] = useState(atual?.nome ?? "");
+  const [plural, definirPlural] = useState(atual?.plural ?? "");
+  const [gramasTexto, definirGramasTexto] = useState(atual ? gramasDeMedida(atual.gramas) : "");
+  const gramas = numeroDeTexto(gramasTexto);
+  const pronta = nome.trim() !== "" && gramas !== null && gramas > 0;
+  const medida = pronta
+    ? { nome: nome.trim(), gramas: gramas!, ...(plural.trim() ? { plural: plural.trim() } : {}), personalizada: true }
+    : null;
+  const exemplo = medida ? comMedida(item, quantidadeNaMedida(c.gramas, medida), medida).quantidade : null;
+  return (
+    <div className="c-pc-personalizar" role="group" aria-label="Medida personalizada">
+      <strong>Medida personalizada</strong>
+      <div className="c-pc-personalizar-campos">
+        <label>
+          <span>Nome (uma)</span>
+          <input className="c-input" type="text" value={nome} placeholder="pão" onChange={(e) => definirNome(e.target.value)} />
+        </label>
+        <label>
+          <span>Uma tem</span>
+          <span className="c-pc-personalizar-g">
+            <input
+              className="c-input"
+              type="text"
+              inputMode="decimal"
+              value={gramasTexto}
+              placeholder="50"
+              onChange={(e) => definirGramasTexto(e.target.value)}
+            />
+            g
+          </span>
+        </label>
+        <label>
+          <span>Plural (opcional)</span>
+          <input className="c-input" type="text" value={plural} placeholder="pães" onChange={(e) => definirPlural(e.target.value)} />
+        </label>
+      </div>
+      <p className="c-dica">
+        {exemplo
+          ? <>Com os {gramasDeMedida(c.gramas)} g de agora, ela lê: <b>{exemplo}</b>.</>
+          : "Escreva o nome e quantos gramas tem uma."}
+      </p>
+      <div className="c-pc-personalizar-botoes">
+        <button
+          type="button"
+          className="c-botao"
+          disabled={!medida}
+          onClick={() => {
+            if (!medida) return;
+            aoMudar(comMedida(item, quantidadeNaMedida(c.gramas, medida), medida));
+            aoFechar();
+          }}
+        >
+          Usar esta medida
+        </button>
+        <button type="button" className="c-link" onClick={aoFechar}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A troca sem a quantidade escrita à mão: volta a valer a conta. */
+function trocaPelaConta(t: TrocaDaTabela): TrocaDaTabela {
+  return { codigo: t.codigo, nomeTabela: t.nomeTabela, nome: t.nome };
+}
+
+/**
+ * Os gramas de uma troca: mostra a conta e deixa ela escrever outra. Enquanto
+ * ela digita, o campo é dela; apagou tudo e saiu do campo, volta para a conta.
+ */
+function GramasDaTroca({
+  gramas,
+  mudou,
+  nome,
+  aoMudar,
+}: {
+  gramas: number | null;
+  mudou: boolean;
+  nome: string;
+  aoMudar: (gramas: number | null) => void;
+}) {
+  const doValor = gramas === null ? "" : gramasDeMedida(gramas);
+  const [texto, definirTexto] = useState(doValor);
+  const [editando, definirEditando] = useState(false);
+  useEffect(() => {
+    if (!editando) definirTexto(doValor);
+  }, [doValor, editando]);
+  return (
+    <span className="c-pc-troca-gramas">
+      <input
+        className={`c-input${mudou ? " c-pc-troca-mudou" : ""}`}
+        type="text"
+        inputMode="decimal"
+        value={texto}
+        placeholder={gramas === null ? "sem dado" : undefined}
+        aria-label={`Gramas de ${nome.trim() || "troca"}`}
+        onFocus={() => definirEditando(true)}
+        onBlur={() => definirEditando(false)}
+        onChange={(e) => {
+          definirTexto(e.target.value);
+          const n = numeroDeTexto(e.target.value);
+          if (n !== null && n > 0) aoMudar(n);
+          else if (e.target.value.trim() === "") aoMudar(null);
+        }}
+      />
+      <span>g</span>
+    </span>
+  );
+}
 
 /**
  * As trocas de um alimento da tabela: escolhidas na tabela e calculadas
@@ -1530,6 +1673,9 @@ function TrocasCalculadas({
           </div>
           {trocas.map((t, i) => {
             const g = tabelaPronta ? gramasDaTroca(item, t, valorPorCem) : null;
+            const pelaConta = tabelaPronta ? gramasDaTrocaPelaConta(item, t, valorPorCem) : null;
+            const mudou = t.gramas !== undefined;
+            const mudarTroca = (nova: TrocaDaTabela) => mudar({ trocas: trocas.map((x, j) => (j === i ? nova : x)) });
             const kcalPor100 = tabelaPronta ? valorPorCem(t.codigo, "energia_kcal") : null;
             const kcal = g !== null && kcalPor100 !== null ? (kcalPor100 * g) / 100 : null;
             const fonte = alimentoPorId(t.codigo)?.fonte;
@@ -1546,8 +1692,19 @@ function TrocasCalculadas({
                   aria-label="Nome que ela vê"
                   onChange={(e) => mudar({ trocas: trocas.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)) })}
                 />
-                <span className="c-pc-n" data-rotulo="Quantidade">
-                  {tabelaPronta ? (g === null ? "sem dado" : `${gramasDeMedida(g)} g`) : "…"}
+                <span className="c-pc-n c-pc-troca-qtd" data-rotulo="Quantidade">
+                  {tabelaPronta ? (
+                    <GramasDaTroca
+                      gramas={g}
+                      mudou={mudou}
+                      nome={t.nome}
+                      aoMudar={(n) => {
+                        mudarTroca(n === null ? trocaPelaConta(t) : { ...t, gramas: n });
+                      }}
+                    />
+                  ) : (
+                    "…"
+                  )}
                 </span>
                 <span className="c-pc-n" data-rotulo="kcal">{kcalEmTexto(kcal)}</span>
                 <button
@@ -1557,6 +1714,19 @@ function TrocasCalculadas({
                 >
                   Remover
                 </button>
+                {mudou && (
+                  <span className="c-pc-troca-ajuste">
+                    Quantidade sua. A conta dá {pelaConta === null ? "sem dado" : `${gramasDeMedida(pelaConta)} g`}
+                    {" "}e esta não acompanha mais os gramas do alimento.{" "}
+                    <button
+                      type="button"
+                      className="c-link"
+                      onClick={() => mudarTroca(trocaPelaConta(t))}
+                    >
+                      Usar a da conta
+                    </button>
+                  </span>
+                )}
               </div>
             );
           })}
@@ -1574,6 +1744,7 @@ function TrocasCalculadas({
       </div>
       <span className="c-dica">
         A quantidade sai sozinha e acompanha: mudou os gramas do alimento, as trocas mudam junto. Arredonda de 5 em 5 g.
+        Quer outra? É só escrever por cima: a sua fica valendo.
       </span>
       <Campo rotulo="Outras trocas (texto, sem cálculo)" dica="Uma por linha: “Macarrão - 130g”. Pode não ter nenhuma.">
         <AreaDeLinhas
@@ -1647,6 +1818,7 @@ function LinhaDoItem({
   aoRemover: () => void;
 }) {
   const m = macrosDoItem(item, porCem);
+  const [personalizando, definirPersonalizando] = useState(false);
   const fonte = item.calculo ? alimentoPorId(item.calculo.codigo)?.fonte : undefined;
   // Da tabela, mas o alimento não está aqui (um alimento dela, guardado em outro navegador).
   const foraDaTabela = !!item.calculo && tabelaPronta && !m;
@@ -1679,7 +1851,12 @@ function LinhaDoItem({
         {item.escolhaUm ? (
           <span className="c-pc-traco">—</span>
         ) : item.calculo ? (
-          <QuantidadeDaTabela item={item} tabelaPronta={tabelaPronta} aoMudar={aoMudar} />
+          <QuantidadeDaTabela
+            item={item}
+            tabelaPronta={tabelaPronta}
+            aoMudar={aoMudar}
+            aoPersonalizar={() => definirPersonalizando(true)}
+          />
         ) : (
           <input
             className="c-input"
@@ -1709,6 +1886,9 @@ function LinhaDoItem({
           ×
         </button>
       </span>
+      {personalizando && item.calculo && (
+        <MedidaPersonalizada item={item} aoMudar={aoMudar} aoFechar={() => definirPersonalizando(false)} />
+      )}
       {foraDaTabela && (
         <span className="c-pc-fora">
           Este alimento não está na tabela deste navegador (alimento seu, cadastrado em outro aparelho?). A

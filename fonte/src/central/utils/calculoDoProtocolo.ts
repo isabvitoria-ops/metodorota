@@ -110,17 +110,23 @@ const PLURAL: Record<string, string> = {
  * as palavras conhecidas mudam; a que vem logo depois de "de" ("de sopa",
  * "de servir") fica como está.
  */
-export function textoDaMedida(quantidade: number, nomeDaMedida: string): string {
+export function textoDaMedida(quantidade: number, nomeDaMedida: string, pluralEscrito?: string): string {
   const q = Math.round(quantidade * 100) / 100;
   const numero = String(q).replace(".", ",");
   if (q <= 1) return `${numero} ${nomeDaMedida}`;
+  // Medida que ela criou: o plural é o que ela escreveu ("pães").
+  if (pluralEscrito?.trim()) return `${numero} ${pluralEscrito.trim()}`;
   const palavras = nomeDaMedida.split(" ");
   const plural = palavras.map((p, i) => (palavras[i - 1] === "de" ? p : (PLURAL[p.toLowerCase()] ?? p)));
   return `${numero} ${plural.join(" ")}`;
 }
 
 /** Quantidade em medida caseira (ou em gramas, se `medida` for g): gramas, texto e o desenho. */
-export function comMedida(item: ItemProtocolo, quantidade: number, medida: { nome: string; gramas: number }): ItemProtocolo {
+export function comMedida(
+  item: ItemProtocolo,
+  quantidade: number,
+  medida: { nome: string; gramas: number; plural?: string; personalizada?: boolean },
+): ItemProtocolo {
   if (!item.calculo) return item;
   if (medida.nome === "g" || medida.gramas === 1) {
     const resto = { ...item.calculo, gramas: quantidade };
@@ -129,7 +135,7 @@ export function comMedida(item: ItemProtocolo, quantidade: number, medida: { nom
     return { ...item, medida: undefined, quantidade: quantidadeDosGramas(quantidade), calculo: resto };
   }
   const gramas = Math.round(quantidade * medida.gramas * 10) / 10;
-  const texto = textoDaMedida(quantidade, medida.nome);
+  const texto = textoDaMedida(quantidade, medida.nome, medida.plural);
   const desenho = medidaDoTexto(texto) ?? desenhoDaPeca(texto);
   return {
     ...item,
@@ -161,7 +167,7 @@ export function trocasEscritasDe(item: ItemProtocolo): string[] {
 }
 
 /** Quanto da troca equivale ao item, pelo critério (mesma conta das trocas do Cálculos). */
-export function gramasDaTroca(item: ItemProtocolo, troca: TrocaDaTabela, valor: ValorPorCem): number | null {
+export function gramasDaTrocaPelaConta(item: ItemProtocolo, troca: TrocaDaTabela, valor: ValorPorCem): number | null {
   if (!item.calculo) return null;
   const criterio = item.calculo.igualarPor ?? "energia_kcal";
   const doPrincipal = valor(item.calculo.codigo, criterio);
@@ -170,6 +176,13 @@ export function gramasDaTroca(item: ItemProtocolo, troca: TrocaDaTabela, valor: 
     | { quantidade: number; gramas: number }
     | null;
   return r ? r.gramas : null;
+}
+
+/** A quantidade que vale: a que a nutri escreveu, ou a da conta. */
+export function gramasDaTroca(item: ItemProtocolo, troca: TrocaDaTabela, valor: ValorPorCem): number | null {
+  if (!item.calculo) return null;
+  if (typeof troca.gramas === "number" && Number.isFinite(troca.gramas) && troca.gramas > 0) return troca.gramas;
+  return gramasDaTrocaPelaConta(item, troca, valor);
 }
 
 /** O que a paciente lê em "pode trocar por": as calculadas, depois as escritas. */
