@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#38546C">
+<title>Feedback · Isabela Marçal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Feedback do atendimento · Isabela Marçal, Nutricionista.
+   Página à parte do app (descartável: é só apagar a pasta /feedback).
+   Só cores da paleta da marca. Tela em branco com cartões em Marfim
+   (decisão dela para tela), títulos em Azul Profundo, texto em Nanquim.
+   Josefin Sans Light nos títulos, Lato no texto. Logo: arquivo oficial. */
+:root{
+  --branco:#FFFFFF;
+  --marfim:#F7EEE7;--areia:#C9BCAC;--gelo:#C8DAE4;--medio:#5A7A8F;
+  --profundo:#38546C;--nanquim:#263D52;--rosa:#F0B8C4;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--branco);color:var(--nanquim);font:16px/1.55 Lato,system-ui,sans-serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+header{display:flex;justify-content:center;background:var(--marfim);border-bottom:1px solid var(--areia);padding:calc(24px + env(safe-area-inset-top,0px)) 20px 22px}
+.logo{display:block;width:200px;max-width:100%;height:auto}
+main{flex:1;width:100%;max-width:620px;margin:0 auto;padding:28px max(20px,env(safe-area-inset-right,0px)) 40px max(20px,env(safe-area-inset-left,0px))}
+h1{font-family:"Josefin Sans",sans-serif;font-weight:300;text-transform:uppercase;color:var(--profundo);font-size:clamp(26px,6vw,30px);line-height:1.15;text-align:center;margin:4px 0 10px;text-wrap:balance}
+.intro{text-align:center;margin:0 auto 24px;max-width:460px}
+hr{border:0;border-top:1px solid var(--areia);margin:24px 0}
+.cartao{background:var(--marfim);border-radius:16px;padding:20px}
+.secao{font-weight:700;text-transform:uppercase;font-size:13px;letter-spacing:.08em;color:var(--profundo);margin:0 0 14px}
+.q{margin:0 0 22px;min-width:0}
+.q:last-child{margin-bottom:0}
+.q label,.q legend{display:block;font-weight:700;color:var(--profundo);font-size:15px;margin-bottom:8px;padding:0}
+fieldset{border:0;margin:0;padding:0}
+/* Borda do campo em Azul Médio: Areia sobre Marfim some (1,6:1). */
+input[type=text],input[type=email],input[type=password],textarea{width:100%;font:16px Lato,system-ui,sans-serif;color:var(--nanquim);background:var(--branco);border:1px solid var(--medio);border-radius:12px;padding:12px 14px}
+textarea{min-height:110px;resize:vertical}
+input:focus-visible,textarea:focus-visible{outline:2px solid var(--profundo);outline-offset:1px}
+.estrelas{display:flex;gap:6px}
+.estrelas button{width:48px;height:48px;border:0;background:none;padding:4px;cursor:pointer;border-radius:10px;-webkit-tap-highlight-color:transparent}
+.estrelas button:focus-visible{outline:2px solid var(--profundo)}
+/* Estrela vazia em Azul Médio: Areia sobre Marfim quase não aparece (1,3:1). */
+.estrelas svg{width:100%;height:100%;fill:none;stroke:var(--medio);stroke-width:1.6;transition:fill .15s}
+.estrelas button.on svg{fill:var(--profundo);stroke:var(--profundo)}
+.legenda{font-size:13px;color:var(--profundo);min-height:20px;margin-top:2px}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:999px;background:var(--profundo);color:var(--marfim);font:700 16px Lato,system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;margin-top:22px}
+.btn:focus-visible{outline:2px solid var(--profundo);outline-offset:3px}
+.btn:disabled{opacity:.7;cursor:progress}
+.btn.sec{background:transparent;color:var(--profundo);border:1px solid var(--profundo);min-height:44px;font-size:14px;margin:0;width:auto;padding:0 18px}
+.erro{background:var(--rosa);color:var(--nanquim);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px}
+.ok{text-align:center;padding:40px 0}
+.ok h1{margin-top:0}
+.selo{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:var(--gelo);display:grid;place-items:center}
+.selo svg{width:30px;height:30px;stroke:var(--profundo);fill:none;stroke-width:2.4}
+.nota{font-size:13px;color:var(--medio);text-align:center;margin-top:12px}
+footer{background:var(--profundo);color:var(--marfim);text-align:center;font-size:13px;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));line-height:1.6}
+[hidden]{display:none!important}
+/* painel */
+.topo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+.topo div{display:flex;gap:8px}
+.medias{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}
+.media{background:var(--gelo);border-radius:16px;padding:14px}
+.media b{display:block;font-family:"Josefin Sans",sans-serif;font-weight:400;font-size:30px;color:var(--profundo);line-height:1.1}
+.media span{font-size:13px}
+.resp{background:var(--marfim);border-radius:16px;padding:18px;margin-bottom:14px}
+.resp h3{margin:0;font-size:17px;color:var(--profundo);overflow-wrap:anywhere}
+.resp time{font-size:13px;color:var(--profundo)}
+.resp dl{margin:12px 0 0}
+.resp dt{font-weight:700;font-size:13px;color:var(--profundo);margin-top:10px}
+.resp dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.notas{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
+.notas b{color:var(--profundo);letter-spacing:.06em}
+.notas i{font-style:normal;color:var(--medio);letter-spacing:.06em}
+@media (min-width:560px){.medias{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="logo-horizontal.svg" width="200" height="44" alt="Isabela Marçal, Nutricionista">
+</header>
+
+<main>
+  <!-- FORMULÁRIO -->
+  <section id="v-form">
+    <div id="pergunta">
+      <h1>Me conta como foi o meu atendimento</h1>
+      <p class="intro">São uns 3 minutinhos. Pode falar com sinceridade: é assim que eu melhoro.</p>
+
+      <form id="form" novalidate>
+        <div class="cartao">
+          <div class="q">
+            <label for="nome">Seu nome</label>
+            <input type="text" id="nome" name="nome" autocomplete="name" maxlength="120" required>
+          </div>
+        </div>
+
+        <hr>
+        <div class="cartao" id="bloco-estrelas">
+          <p class="secao">De 1 a 5 estrelas</p>
+        </div>
+
+        <hr>
+        <div class="cartao">
+          <p class="secao">Se quiser, conta mais</p>
+          <div class="q">
+            <label for="faz_bem">O que eu faço bem e não devo mudar?</label>
+            <textarea id="faz_bem" maxlength="3000"></textarea>
+          </div>
+          <div class="q">
+            <label for="mudaria">Se você pudesse mudar uma coisa no meu atendimento, qual seria?</label>
+            <textarea id="mudaria" maxlength="3000"></textarea>
+          </div>
+          <div class="q">
+            <label for="indicaria">Você me indicaria pra alguém? Por quê?</label>
+            <textarea id="indicaria" maxlength="3000"></textarea>
+          </div>
+        </div>
+
+        <div id="erro" class="erro" role="alert" hidden></div>
+        <button class="btn" type="submit" id="enviar">Enviar</button>
+        <p class="nota">Suas respostas chegam só para mim.</p>
+      </form>
+    </div>
+
+    <!-- Depois de enviar, o formulário some e fica só isto (também ao abrir o link de novo no mesmo celular). -->
+    <div id="ok" class="ok" role="status" hidden>
+      <div class="selo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h1 id="ok-titulo">Recebido!</h1>
+      <p>Obrigada por tirar um tempinho pra isso. Vou ler com carinho.</p>
+    </div>
+  </section>
+
+  <!-- PAINEL (abrir com #painel no fim do link) -->
+  <section id="v-painel" hidden>
+    <h1>Respostas</h1>
+    <form id="login" class="cartao" novalidate>
+      <p class="intro" style="margin-bottom:16px">Entre com o mesmo e-mail e senha do seu app.</p>
+      <div class="q"><label for="email">E-mail</label><input type="email" id="email" autocomplete="username" required></div>
+      <div class="q"><label for="senha">Senha</label><input type="password" id="senha" autocomplete="current-password" required></div>
+      <div id="erro-login" class="erro" role="alert" hidden></div>
+      <button class="btn" type="submit" id="entrar">Entrar</button>
+    </form>
+    <div id="lista" hidden>
+      <div class="topo">
+        <span id="total"></span>
+        <div><button class="btn sec" id="atualizar" type="button">Atualizar</button><button class="btn sec" id="sair" type="button">Sair</button></div>
+      </div>
+      <div id="erro-lista" class="erro" role="alert" hidden></div>
+      <div class="medias" id="medias"></div>
+      <div id="respostas"></div>
+    </div>
+  </section>
+</main>
+
+<footer>Isabela Marçal · Nutricionista · CRN-9 37597<br>@belamarcall · (31) 99450-3318</footer>
+
+<script>
+{
+const URL_SB = "https://rhgipklsqdrryjqjfntk.supabase.co";
+const KEY = "sb_publishable_DS-9kE3XckOjEJvoIR4b3w_1aiCUWWF";
+const TABELA = "feedback_profissional";
+const RESPONDIDO = "feedback_respondido";
+
+const PERGUNTAS = [
+  {id:"nota_clareza",   texto:"Minhas explicações foram claras?", curto:"Clareza"},
+  {id:"nota_ouvida",    texto:"Você sentiu que eu te escutei de verdade?", curto:"Escuta"},
+  {id:"nota_rotina",    texto:"O plano coube na sua rotina?", curto:"Plano na rotina"},
+  {id:"nota_materiais", texto:"Os materiais (plano, relatórios, app) te ajudaram?", curto:"Materiais"}
+];
+const LEGENDAS = ["","Nada","Pouco","Mais ou menos","Bastante","Muito"];
+const ESTRELA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" stroke-linejoin="round"/></svg>';
+const notas = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const guardado = (tipo, chave, valor) => { try { const s = window[tipo]; if (valor === undefined) return s.getItem(chave); if (valor === null) s.removeItem(chave); else s.setItem(chave, valor); } catch (_) { return null; } };
+const mostraErro = (el, msg) => { el.textContent = msg; el.hidden = !msg; };
+
+// ---------- já respondeu: o formulário some ----------
+function mostraRecebido(nome) {
+  const primeiro = String(nome || "").trim().split(/\s+/)[0];
+  $("ok-titulo").textContent = primeiro ? `Recebido, ${primeiro}!` : "Recebido!";
+  $("pergunta").hidden = true; $("ok").hidden = false;
+}
+const jaRespondeu = guardado("localStorage", RESPONDIDO);
+if (jaRespondeu !== null) mostraRecebido(jaRespondeu);
+
+// ---------- estrelas ----------
+$("bloco-estrelas").insertAdjacentHTML("beforeend", PERGUNTAS.map(p => `
+  <fieldset class="q">
+    <legend id="lg-${p.id}">${p.texto}</legend>
+    <div class="estrelas" role="radiogroup" aria-labelledby="lg-${p.id}" data-q="${p.id}">
+      ${[1,2,3,4,5].map(n => `<button type="button" role="radio" aria-checked="false" tabindex="${n===1?0:-1}" aria-label="${n} estrela${n>1?"s":""}: ${LEGENDAS[n]}" data-n="${n}">${ESTRELA}</button>`).join("")}
+    </div>
+    <div class="legenda" id="leg-${p.id}" aria-live="polite"></div>
+  </fieldset>`).join(""));
+
+document.querySelectorAll(".estrelas").forEach(g => {
+  const q = g.dataset.q, bts = [...g.querySelectorAll("button")];
+  const pinta = n => bts.forEach(b => b.classList.toggle("on", +b.dataset.n <= n));
+  const escolhe = n => {
+    notas[q] = n; pinta(n);
+    bts.forEach(x => { const sim = +x.dataset.n === n; x.setAttribute("aria-checked", sim ? "true" : "false"); x.tabIndex = sim ? 0 : -1; });
+    $("leg-" + q).textContent = LEGENDAS[n];
+  };
+  bts.forEach(b => {
+    b.addEventListener("click", () => escolhe(+b.dataset.n));
+    // setas do teclado andam entre as estrelas
+    b.addEventListener("keydown", e => {
+      const passo = {ArrowRight:1, ArrowUp:1, ArrowLeft:-1, ArrowDown:-1}[e.key];
+      if (!passo) return;
+      e.preventDefault();
+      const n = Math.min(5, Math.max(1, (notas[q] || 0) + passo));
+      escolhe(n); bts[n - 1].focus();
+    });
+    // prévia ao passar o MOUSE; no celular o dedo deixava estrelas acesas sem ela escolher
+    b.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") pinta(+b.dataset.n); });
+  });
+  g.addEventListener("pointerleave", () => pinta(notas[q] || 0));
+});
+
+// ---------- enviar ----------
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const nome = $("nome").value.trim();
+  if (nome.length < 2) { mostraErro($("erro"), "Escreve seu nome, por favor."); $("nome").focus(); return; }
+  const falta = PERGUNTAS.find(p => !notas[p.id]);
+  if (falta) {
+    mostraErro($("erro"), `Faltou dar estrelas para: “${falta.texto}”`);
+    document.querySelector(`[data-q="${falta.id}"] button`).focus();
+    return;
+  }
+  mostraErro($("erro"), "");
+  const corpo = { nome, ...notas,
+    faz_bem: $("faz_bem").value.trim() || null,
+    mudaria: $("mudaria").value.trim() || null,
+    indicaria: $("indicaria").value.trim() || null };
+  $("enviar").disabled = true; $("enviar").textContent = "Enviando…";
+  try {
+    const r = await fetch(`${URL_SB}/rest/v1/${TABELA}`, {
+      method:"POST",
+      headers:{apikey:KEY, "Content-Type":"application/json", Prefer:"return=minimal"},
+      body: JSON.stringify(corpo)
+    });
+    if (!r.ok) throw new Error(r.status);
+    guardado("localStorage", RESPONDIDO, nome);
+    mostraRecebido(nome); window.scrollTo(0, 0);
+  } catch (err) {
+    mostraErro($("erro"), "Não consegui enviar agora. Confere a internet e tenta de novo.");
+    $("enviar").disabled = false; $("enviar").textContent = "Enviar";
+  }
+});
+
+// ---------- painel ----------
+let token = guardado("sessionStorage", "fb_token");
+
+function saiDoPainel() {
+  token = null; guardado("sessionStorage", "fb_token", null);
+  $("lista").hidden = true; $("login").hidden = false; $("respostas").innerHTML = ""; $("medias").innerHTML = "";
+}
+
+async function carregar() {
+  mostraErro($("erro-lista"), "");
+  $("atualizar").disabled = true;
+  try {
+    const r = await fetch(`${URL_SB}/rest/v1/${TABELA}?select=*&order=criado_em.desc`, {
+      headers:{apikey:KEY, Authorization:"Bearer " + token}
+    });
+    // login venceu (dura umas horas): volta para entrar de novo
+    if (r.status === 401) { saiDoPainel(); mostraErro($("erro-login"), "Sua entrada venceu. Entra de novo, por favor."); return; }
+    if (!r.ok) throw new Error(r.status);
+    const dados = await r.json();
+    $("login").hidden = true; $("lista").hidden = false;
+    $("total").textContent = dados.length === 1 ? "1 resposta" : dados.length + " respostas";
+    $("medias").innerHTML = PERGUNTAS.map(p => {
+      const v = dados.map(d => d[p.id]).filter(n => n >= 1 && n <= 5);
+      const m = v.length ? (v.reduce((a,b)=>a+b,0)/v.length).toFixed(1).replace(".",",") : "–";
+      return `<div class="media"><b>${m}</b><span>${esc(p.curto)}</span></div>`;
+    }).join("");
+    $("respostas").innerHTML = dados.length ? dados.map(d => `
+      <article class="resp">
+        <h3>${esc(d.nome)}</h3>
+        <time datetime="${esc(d.criado_em)}">${esc(new Date(d.criado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}))}</time>
+        <div class="notas">${PERGUNTAS.map(p => `<span aria-label="${esc(p.curto)}: ${d[p.id]} de 5">${esc(p.curto)}: <b>${"★".repeat(d[p.id])}</b><i>${"☆".repeat(Math.max(0, 5 - d[p.id]))}</i></span>`).join("")}</div>
+        ${(d.faz_bem || d.mudaria || d.indicaria) ? `<dl>
+          ${d.faz_bem ? `<dt>O que faço bem</dt><dd>${esc(d.faz_bem)}</dd>` : ""}
+          ${d.mudaria ? `<dt>O que mudaria</dt><dd>${esc(d.mudaria)}</dd>` : ""}
+          ${d.indicaria ? `<dt>Indicaria?</dt><dd>${esc(d.indicaria)}</dd>` : ""}
+        </dl>` : ""}
+      </article>`).join("") : '<p class="intro">Nenhuma resposta ainda.</p>';
+  } catch (_) {
+    $("login").hidden = true; $("lista").hidden = false;
+    mostraErro($("erro-lista"), "Não consegui carregar as respostas. Confere a internet e tenta de novo.");
+  }
+  $("atualizar").disabled = false;
+}
+
+$("login").addEventListener("submit", async e => {
+  e.preventDefault(); mostraErro($("erro-login"), "");
+  const email = $("email").value.trim(), senha = $("senha").value;
+  if (!email || !senha) { mostraErro($("erro-login"), "Escreve o e-mail e a senha, por favor."); return; }
+  $("entrar").disabled = true; $("entrar").textContent = "Entrando…";
+  try {
+    const r = await fetch(`${URL_SB}/auth/v1/token?grant_type=password`, {
+      method:"POST", headers:{apikey:KEY, "Content-Type":"application/json"},
+      body: JSON.stringify({email, password:senha})
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error();
+    token = j.access_token; guardado("sessionStorage", "fb_token", token);
+    $("senha").value = "";
+    await carregar();
+  } catch (_) { mostraErro($("erro-login"), "E-mail ou senha não conferem."); }
+  $("entrar").disabled = false; $("entrar").textContent = "Entrar";
+});
+$("atualizar").addEventListener("click", carregar);
+$("sair").addEventListener("click", saiDoPainel);
+
+function rota() {
+  const painel = location.hash === "#painel";
+  $("v-form").hidden = painel; $("v-painel").hidden = !painel;
+  document.title = painel ? "Respostas · Feedback" : "Feedback · Isabela Marçal";
+  if (painel && token) carregar();
+}
+window.addEventListener("hashchange", rota); rota();
+}
+</script>
+</body>
+</html>
