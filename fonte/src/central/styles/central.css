@@ -4520,7 +4520,7 @@ textarea.c-campo:focus {
 .c-pc-igualar .c-select { width: auto; }
 .c-pc-troca {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 90px 56px 70px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 110px 56px 70px;
   align-items: center;
   gap: 8px;
   padding: 6px 0;
@@ -4528,6 +4528,13 @@ textarea.c-campo:focus {
 }
 .c-pc-troca .c-input { width: 100%; min-width: 0; }
 .c-pc-troca .c-link { justify-self: end; }
+/* A quantidade da troca: a conta vem escrita e ela pode escrever outra. */
+.c-pc-troca-gramas { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.c-pc-troca .c-pc-troca-gramas .c-input { flex: 0 0 72px; width: 72px; padding-left: 8px; padding-right: 8px; text-align: right; }
+.c-pc-troca-gramas > span { color: var(--text-muted); }
+.c-pc-troca .c-pc-troca-mudou { border-color: var(--marca-azul-profundo); background: var(--marca-gelo); }
+.c-pc-troca-ajuste { grid-column: 1 / -1; font-size: 13px; color: var(--marca-nanquim); }
+.c-pc-troca-ajuste .c-link { justify-self: auto; }
 .c-pc-troca-cabecalho { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--marca-azul-profundo); border-bottom-color: var(--marca-areia); }
 .c-pc-trocas-calc .c-pc-busca { margin: 4px 0 0; }
 .c-pc-mais { justify-self: end; display: flex; align-items: center; gap: 6px; font-size: 14px; }
@@ -4550,6 +4557,16 @@ textarea.c-campo:focus {
 .c-pc-apagar:hover,
 .c-pc-apagar:focus-visible { border-color: var(--marca-cereja); color: var(--marca-cereja); }
 .c-pc-desfazer { margin: 6px 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--marca-gelo); color: var(--marca-nanquim); font-size: 14px; }
+.c-pc-personalizar { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; margin: 2px 0 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--marca-marfim); }
+.c-pc-personalizar > strong { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--marca-azul-profundo); }
+.c-pc-personalizar .c-dica { margin: 0; }
+.c-pc-personalizar-campos { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.c-pc-personalizar-campos label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; min-width: 0; font-size: 13px; color: var(--marca-nanquim); }
+.c-pc-personalizar-campos label:nth-child(2) { flex: 0 0 auto; }
+.c-pc-personalizar-g { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
+.c-pc-personalizar-g .c-input { width: 80px; text-align: right; }
+.c-pc-personalizar-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.c-pc-personalizar-botoes .c-botao { width: auto; }
 .c-pc-fora { grid-column: 1 / -1; font-size: 13px; color: var(--marca-cereja); }
 .c-pc-total { border-bottom: 0; font-weight: 700; }
 .c-pc-total > span:first-child { color: var(--marca-azul-profundo); }

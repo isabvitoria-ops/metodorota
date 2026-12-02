@@ -55,7 +55,7 @@ export interface CalculoDoItem {
    * Medida caseira escolhida (etapa 2): "colher de servir cheia" de 45 g e
    * a quantidade (3). Sem isto, a quantidade é em gramas.
    */
-  medida?: { nome: string; gramas: number };
+  medida?: { nome: string; gramas: number; plural?: string; personalizada?: boolean };
   quantidade?: number;
   /** Trocas da tabela, com a quantidade equivalente calculada (etapa 2). */
   trocas?: TrocaDaTabela[];
@@ -70,6 +70,11 @@ export interface TrocaDaTabela {
   nomeTabela: string;
   /** O nome que ela vê ("Batata doce cozida"). */
   nome: string;
+  /**
+   * Gramas que a nutri escreveu à mão, no lugar da conta. Sem isto, a
+   * quantidade sai do cálculo e acompanha os gramas do alimento.
+   */
+  gramas?: number;
 }
 
 /** Os utensílios que têm desenho (ver components/Utensilios.tsx). */
