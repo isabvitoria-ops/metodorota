@@ -75,6 +75,13 @@ export interface TrocaDaTabela {
    * quantidade sai do cálculo e acompanha os gramas do alimento.
    */
   gramas?: number;
+  /**
+   * Medida caseira da troca ("unidade" de 76 g). Sem `quantidade`, a conta
+   * é convertida para a medida (de meia em meia); com `quantidade`, vale o
+   * que a nutri escreveu ("2 unidades").
+   */
+  medida?: { nome: string; gramas: number; plural?: string; personalizada?: boolean };
+  quantidade?: number;
 }
 
 /** Os utensílios que têm desenho (ver components/Utensilios.tsx). */

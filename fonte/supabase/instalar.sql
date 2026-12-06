@@ -14,7 +14,7 @@
 -- dados iniciais são inseridos com "on conflict do nothing", então nada que
 -- você já tiver cadastrado é apagado ou duplicado.
 --
--- Contém: 0001_esquema.sql, 0002_funcoes.sql, 0003_rls.sql, 0004_dados_iniciais.sql, 0005_permissoes.sql, 0006_desafio.sql, 0007_desafio_funcoes.sql, 0008_desafio_rls.sql, 0009_desafio_tela.sql, 0010_desafio_fechaduras.sql, 0011_desafio_dados.sql, 0012_desafio_criacao.sql, 0013_desafio_ajustes.sql, 0014_reintroducao.sql, 0015_reintroducao_catalogo.sql, 0016_reintroducao_funcoes.sql, 0017_reintroducao_admin.sql, 0018_marcadores.sql, 0019_marcadores_tabela.sql, 0020_marcadores_ligacao.sql, 0021_rastreio_por_paciente.sql, 0022_protocolo.sql, 0023_grupos_protocolo.sql, 0024_avaliacao_fisica.sql, 0025_registro_retroativo.sql, 0026_ligar_ao_mapa.sql, 0027_retroativo_do_mapa.sql, 0028_marcacao_da_nutri.sql, 0029_avaliacao_historico.sql, 0030_treino.sql, 0031_cardio_metas.sql, 0032_treino_escrito_pela_paciente.sql, 0033_treino_liberado_por_paciente.sql, 0034_metas_do_acompanhamento.sql, 0035_consultas_e_panorama.sql, 0036_backup.sql, 0037_o_que_mudou.sql, 0038_desafio_por_paciente.sql, 0039_segmentacao.sql, 0040_condicao_no_panorama.sql, 0041_questionarios_e_checkin.sql, 0042_checkin_revisado.sql, 0043_financeiro.sql, 0044_fases_do_metodo.sql, 0045_guardar_exames.sql, 0046_recebimentos_e_balanco.sql, 0047_lembrete_de_cobranca.sql, 0048_cupons_da_nutri.sql, 0049_admin_como_propria_paciente.sql, 0050_so_ela_pode_ser_admin.sql, 0051_fechar_funcoes_abertas.sql, 0052_desafio_sem_diario.sql, 0053_cerebro_do_nutri.sql, 0054_score_e_eixos_checkin.sql, 0055_condutas_kanban.sql, 0056_metricas_acompanhamento.sql, 0057_diario_de_fotos.sql, 0058_conversas_por_refeicao.sql, 0059_historico_de_pontos.sql, 0060_desafio_do_mes_automatico.sql, 0061_indicacao_pela_nutri_e_pontos_antigos.sql, 0062_ajustes_da_varredura.sql, 0063_termo_de_uso_e_lgpd.sql, 0064_checkin_v2_estrutura.sql, 0065_checkin_v2_seed.sql, 0066_motor_alertas_checkin.sql, 0067_lembrete_checkin_wpp.sql, 0068_perguntas_ocultas_por_paciente.sql, 0069_reduzir_perguntas_por_versao.sql, 0070_marcadores_de_exame.sql, 0071_modelos_checkin_especializados.sql, 0072_fundir_ao_ligar.sql, 0073_fotos_protocolo.sql, 0074_treino_v2.sql, 0075_treino_faixas.sql, 0076_treino_multiplo.sql, 0077_checkin_respondidos_e_lembrete_retorno.sql, 0078_hidratacao.sql, 0079_restricoes_alimentares.sql, 0080_interruptores_restricoes_fodmap.sql, 0081_corrige_minhas_restricoes.sql, 0082_fotos_evolucao.sql, 0082a_hotslim_tabelas_e_funcoes.sql, 0083_hotslim_fases_automaticas.sql, 0084_carimbo_de_conteudo.sql, 0085_ranking_geral_e_limpeza_6_meses.sql, 0086_viagem.sql, 0087_diario_de_viagem.sql, 0088_guia_de_viagem_por_paciente.sql, 0089_fechar_auxiliares_e_funcoes_abertas.sql, 0090_registro_sem_data_futura.sql, 0091_search_path_nas_funcoes.sql, 0092_sobras_do_treino.sql, 0093_treino_protecoes_de_volta.sql, 0094_status_nao_tolerado.sql, 0095_cozinha.sql, 0096_areas_por_paciente.sql, 0097_agenda.sql, 0098_feed_e_notificacoes.sql, 0099_tour_prazo_checkin_agenda_repete.sql, 0100_resumo_pre_retorno.sql, 0101_medicamentos_nutrientes.sql, 0102_lixeira.sql, 0103_quem_esfriou.sql, 0104_carimbo_sem_ultimo_acesso.sql, 0105_restricoes_nas_trocas.sql, 0106_relatorios_medico.sql, 0107_realinhar_funcoes.sql, 0108_marcas_quem_esfriou.sql, 0109_treino_trocas_e_biset.sql, 0110_codigo_de_acesso.sql, 0111_gravidade_dos_sintomas.sql, 0112_alimentos_da_nutri.sql
+-- Contém: 0001_esquema.sql, 0002_funcoes.sql, 0003_rls.sql, 0004_dados_iniciais.sql, 0005_permissoes.sql, 0006_desafio.sql, 0007_desafio_funcoes.sql, 0008_desafio_rls.sql, 0009_desafio_tela.sql, 0010_desafio_fechaduras.sql, 0011_desafio_dados.sql, 0012_desafio_criacao.sql, 0013_desafio_ajustes.sql, 0014_reintroducao.sql, 0015_reintroducao_catalogo.sql, 0016_reintroducao_funcoes.sql, 0017_reintroducao_admin.sql, 0018_marcadores.sql, 0019_marcadores_tabela.sql, 0020_marcadores_ligacao.sql, 0021_rastreio_por_paciente.sql, 0022_protocolo.sql, 0023_grupos_protocolo.sql, 0024_avaliacao_fisica.sql, 0025_registro_retroativo.sql, 0026_ligar_ao_mapa.sql, 0027_retroativo_do_mapa.sql, 0028_marcacao_da_nutri.sql, 0029_avaliacao_historico.sql, 0030_treino.sql, 0031_cardio_metas.sql, 0032_treino_escrito_pela_paciente.sql, 0033_treino_liberado_por_paciente.sql, 0034_metas_do_acompanhamento.sql, 0035_consultas_e_panorama.sql, 0036_backup.sql, 0037_o_que_mudou.sql, 0038_desafio_por_paciente.sql, 0039_segmentacao.sql, 0040_condicao_no_panorama.sql, 0041_questionarios_e_checkin.sql, 0042_checkin_revisado.sql, 0043_financeiro.sql, 0044_fases_do_metodo.sql, 0045_guardar_exames.sql, 0046_recebimentos_e_balanco.sql, 0047_lembrete_de_cobranca.sql, 0048_cupons_da_nutri.sql, 0049_admin_como_propria_paciente.sql, 0050_so_ela_pode_ser_admin.sql, 0051_fechar_funcoes_abertas.sql, 0052_desafio_sem_diario.sql, 0053_cerebro_do_nutri.sql, 0054_score_e_eixos_checkin.sql, 0055_condutas_kanban.sql, 0056_metricas_acompanhamento.sql, 0057_diario_de_fotos.sql, 0058_conversas_por_refeicao.sql, 0059_historico_de_pontos.sql, 0060_desafio_do_mes_automatico.sql, 0061_indicacao_pela_nutri_e_pontos_antigos.sql, 0062_ajustes_da_varredura.sql, 0063_termo_de_uso_e_lgpd.sql, 0064_checkin_v2_estrutura.sql, 0065_checkin_v2_seed.sql, 0066_motor_alertas_checkin.sql, 0067_lembrete_checkin_wpp.sql, 0068_perguntas_ocultas_por_paciente.sql, 0069_reduzir_perguntas_por_versao.sql, 0070_marcadores_de_exame.sql, 0071_modelos_checkin_especializados.sql, 0072_fundir_ao_ligar.sql, 0073_fotos_protocolo.sql, 0074_treino_v2.sql, 0075_treino_faixas.sql, 0076_treino_multiplo.sql, 0077_checkin_respondidos_e_lembrete_retorno.sql, 0078_hidratacao.sql, 0079_restricoes_alimentares.sql, 0080_interruptores_restricoes_fodmap.sql, 0081_corrige_minhas_restricoes.sql, 0082_fotos_evolucao.sql, 0082a_hotslim_tabelas_e_funcoes.sql, 0083_hotslim_fases_automaticas.sql, 0084_carimbo_de_conteudo.sql, 0085_ranking_geral_e_limpeza_6_meses.sql, 0086_viagem.sql, 0087_diario_de_viagem.sql, 0088_guia_de_viagem_por_paciente.sql, 0089_fechar_auxiliares_e_funcoes_abertas.sql, 0090_registro_sem_data_futura.sql, 0091_search_path_nas_funcoes.sql, 0092_sobras_do_treino.sql, 0093_treino_protecoes_de_volta.sql, 0094_status_nao_tolerado.sql, 0095_cozinha.sql, 0096_areas_por_paciente.sql, 0097_agenda.sql, 0098_feed_e_notificacoes.sql, 0099_tour_prazo_checkin_agenda_repete.sql, 0100_resumo_pre_retorno.sql, 0101_medicamentos_nutrientes.sql, 0102_lixeira.sql, 0103_quem_esfriou.sql, 0104_carimbo_sem_ultimo_acesso.sql, 0105_restricoes_nas_trocas.sql, 0106_relatorios_medico.sql, 0107_realinhar_funcoes.sql, 0108_marcas_quem_esfriou.sql, 0109_treino_trocas_e_biset.sql, 0110_codigo_de_acesso.sql, 0111_gravidade_dos_sintomas.sql, 0112_alimentos_da_nutri.sql, 0113_rastreios_anteriores.sql
 -- =============================================================================
 
 
@@ -25781,3 +25781,122 @@ grant select, insert, update, delete on public.alimentos_da_nutri to authenticat
 drop policy if exists alimentos_da_nutri_admin on public.alimentos_da_nutri;
 create policy alimentos_da_nutri_admin on public.alimentos_da_nutri
   for all to authenticated using (e_admin()) with check (e_admin());
+
+
+-- ###########################################################################
+-- 0113_rastreios_anteriores.sql
+-- ###########################################################################
+
+-- 0113 — Começar um novo rastreio sem perder o antigo (aprovado por ela em
+-- 06/12/2026, pelas imagens: "aprovo, sim, sim").
+--
+-- Algumas pacientes passam pelo rastreio mais de uma vez. "Começar de novo"
+-- guarda o rastreio de agora INTEIRO numa linha desta tabela (o mesmo JSON
+-- que a tela da nutricionista já lê, `reintroducao_do_paciente`) e só depois
+-- limpa o que ela pediu. Nada se perde: o rastreio anterior abre com as
+-- mesmas telas, e ela compara o 1º com o 2º.
+--
+-- O que sempre zera: o diário (registros). Opcional, escolhido na janela:
+-- status dos alimentos de volta a "não iniciado" (vem marcado), apagar a lista
+-- de alimentos e apagar o recado (vêm desmarcados). As restrições marcadas por
+-- causa do rastreio NÃO mudam (decisão dela). Nenhuma tabela existente muda.
+--
+-- Só a nutricionista lê e escreve. A paciente nunca vê esta tabela.
+
+create table if not exists public.reintroducao_rodadas (
+  id uuid primary key default gen_random_uuid(),
+  paciente_id uuid not null references pacientes (id) on delete cascade,
+  numero integer not null check (numero >= 1),
+  inicio date,
+  fim date not null,
+  registros integer not null default 0,
+  classificados integer not null default 0,
+  -- Exatamente o que `reintroducao_do_paciente` devolvia no momento.
+  dados jsonb not null check (jsonb_typeof(dados) = 'object'),
+  criado_em timestamptz not null default now(),
+  unique (paciente_id, numero)
+);
+
+create index if not exists reintroducao_rodadas_paciente_idx
+  on public.reintroducao_rodadas (paciente_id, numero desc);
+
+alter table public.reintroducao_rodadas enable row level security;
+revoke all on public.reintroducao_rodadas from anon, authenticated;
+grant select on public.reintroducao_rodadas to authenticated;
+drop policy if exists reintroducao_rodadas_admin on public.reintroducao_rodadas;
+create policy reintroducao_rodadas_admin on public.reintroducao_rodadas
+  for select to authenticated using (e_admin());
+
+-- Tudo numa transação só: ou guarda e zera, ou não faz nada.
+create or replace function public.recomecar_rastreio(
+  p_paciente uuid,
+  p_inicio date,
+  p_zerar_status boolean default true,
+  p_apagar_lista boolean default false,
+  p_apagar_recado boolean default false
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_dados jsonb;
+  v_numero integer;
+  v_inicio date;
+  v_registros integer;
+  v_classificados integer;
+  v_id uuid;
+begin
+  if not e_admin() then
+    raise exception 'Só a nutricionista começa um novo rastreio.' using errcode = '42501';
+  end if;
+  if p_inicio is null then
+    raise exception 'Escolha a data de início do novo rastreio.' using errcode = '22023';
+  end if;
+  if not exists (select 1 from pacientes where id = p_paciente) then
+    raise exception 'Paciente não encontrada.' using errcode = 'P0002';
+  end if;
+
+  -- Uma de cada vez para a mesma paciente (dois cliques não viram duas rodadas).
+  perform pg_advisory_xact_lock(hashtext('recomecar_rastreio:' || p_paciente::text));
+
+  v_dados := jsonb_build_object(
+    'orientacao', (select orientacao from reintroducao_acompanhamento where paciente_id = p_paciente)
+  ) || reintroducao_json(p_paciente, false);
+
+  select count(*) into v_registros from reintroducao_registros where paciente_id = p_paciente;
+  select count(*) into v_classificados from reintroducao_itens
+   where paciente_id = p_paciente and status not in ('nao_iniciado', 'em_teste');
+  select coalesce(
+           (select inicio from reintroducao_acompanhamento where paciente_id = p_paciente),
+           (select min(data) from reintroducao_registros where paciente_id = p_paciente))
+    into v_inicio;
+  select coalesce(max(numero), 0) + 1 into v_numero
+    from reintroducao_rodadas where paciente_id = p_paciente;
+
+  insert into reintroducao_rodadas (paciente_id, numero, inicio, fim, registros, classificados, dados)
+  values (p_paciente, v_numero, v_inicio, hoje_sp(), v_registros, v_classificados, v_dados)
+  returning id into v_id;
+
+  delete from reintroducao_registros where paciente_id = p_paciente;
+
+  if p_apagar_lista then
+    delete from reintroducao_itens where paciente_id = p_paciente;
+  elsif p_zerar_status then
+    update reintroducao_itens set status = 'nao_iniciado'
+     where paciente_id = p_paciente and status <> 'nao_iniciado';
+  end if;
+
+  insert into reintroducao_acompanhamento (paciente_id, inicio, orientacao)
+  values (p_paciente, p_inicio, null)
+  on conflict (paciente_id) do update
+    set inicio = excluded.inicio,
+        orientacao = case when p_apagar_recado then null else reintroducao_acompanhamento.orientacao end;
+
+  return jsonb_build_object('id', v_id, 'numero', v_numero, 'registros', v_registros);
+end;
+$$;
+
+revoke all on function public.recomecar_rastreio(uuid, date, boolean, boolean, boolean) from anon, public;
+grant execute on function public.recomecar_rastreio(uuid, date, boolean, boolean, boolean) to authenticated;

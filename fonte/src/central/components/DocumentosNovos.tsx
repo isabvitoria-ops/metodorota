@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 /**
  * Os documentos novos no padrão do PDF do plano (cabeçalho `doc-pa-*`,
  * rodapé com nome, CRN e contato escrito por `FolhaDeDocumento`):
@@ -200,7 +201,6 @@ export function DocumentoMedicamentos({
   fontes: string[];
   nutricionista: string;
 }) {
-  const anotacoes = linhas.filter((l) => l.anotacao?.trim());
   return (
     <FolhaDeDocumento titulo={`Medicamentos e nutrientes — ${paciente}`}>
       <article className="doc doc-medicamentos">
@@ -216,36 +216,37 @@ export function DocumentoMedicamentos({
           </thead>
           <tbody>
             {linhas.map((l, i) => (
-              <tr key={i}>
-                <td>
-                  <strong>{l.nome}</strong>
-                  {l.tipo && <small className="doc-tr-opcao">{l.tipo}</small>}
-                </td>
-                <td>{l.uso || "—"}</td>
-                <td>
-                  {l.acompanhar.length
-                    ? l.acompanhar.map((a, j) => (
-                        <span key={j} className="doc-tr-troca">
-                          {a.nutriente}
-                          <sup>{a.fonte}</sup>
-                        </span>
-                      ))
-                    : "—"}
-                </td>
-              </tr>
+              // A anotação dela fica logo embaixo do item a que se refere
+              // (pedido em 06/12/2026): no fim, misturada com as outras, ficava bagunçado.
+              <Fragment key={i}>
+                <tr className={l.anotacao?.trim() ? "doc-med-com-nota" : undefined}>
+                  <td>
+                    <strong>{l.nome}</strong>
+                    {l.tipo && <small className="doc-tr-opcao">{l.tipo}</small>}
+                  </td>
+                  <td>{l.uso || "—"}</td>
+                  <td>
+                    {l.acompanhar.length
+                      ? l.acompanhar.map((a, j) => (
+                          <span key={j} className="doc-tr-troca">
+                            {a.nutriente}
+                            <sup>{a.fonte}</sup>
+                          </span>
+                        ))
+                      : "—"}
+                  </td>
+                </tr>
+                {l.anotacao?.trim() && (
+                  <tr className="doc-med-nota">
+                    <td colSpan={3}>
+                      <b>Anotação:</b> {l.anotacao.trim()}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
-        {anotacoes.length > 0 && (
-          <div className="doc-pa-ajustes doc-med-anotacao">
-            <strong>Anotação da nutricionista</strong>
-            {anotacoes.map((l, i) => (
-              <p key={i}>
-                <b>{l.nome}:</b> {l.anotacao!.trim()}
-              </p>
-            ))}
-          </div>
-        )}
         {fontes.length > 0 && (
           <section className="doc-med-fontes">
             <h2 className="doc-pa-secao-titulo">Fontes</h2>
@@ -256,7 +257,6 @@ export function DocumentoMedicamentos({
             </ol>
           </section>
         )}
-        <p className="doc-med-aviso">Documento de apoio. Não substitui a avaliação médica e não é prescrição.</p>
         <div className="doc-assinatura">
           <span className="doc-assinatura-linha" />
           <strong>{nutricionista}</strong>

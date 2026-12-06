@@ -36,6 +36,8 @@ import type {
   Paciente,
   Plano,
   MarcadorDoAlimento,
+  OpcoesDoRecomeco,
+  RastreioAnterior,
   Reintroducao,
   RegistroDeReintroducao,
   ItemDeReintroducao,
@@ -277,6 +279,8 @@ const guardaItensReintroducao =
   armazenamentoLocal<ItemDeReintroducao>("central:demo:reintroducao-itens:v1");
 const guardaRegistrosReintroducao =
   armazenamentoLocal<RegistroDeReintroducao>("central:demo:reintroducao-registros:v1");
+/** Modo demonstração: os rastreios anteriores só na memória, o mais novo primeiro. */
+const RODADAS_DEMO: (RastreioAnterior & { dados: Reintroducao })[] = [];
 
 /** Combina a semente com o que foi editado no navegador, sem duplicar. */
 function mesclar<T extends { id: string }>(semente: T[], salvos: T[]): T[] {
@@ -984,6 +988,38 @@ export const repositorioLocal: Repositorio = {
     // "nenhuma ligada" logo acima de um "Ligado".
     const r = await repositorioLocal.minhaReintroducao();
     return r.ativo ? mesclar(pacientesDaSemente(), guardaPacientes.ler()).map((p) => p.id) : [];
+  },
+
+  async recomecarRastreio(_pacienteId: string, opcoes: OpcoesDoRecomeco) {
+    // Na demonstração toda paciente divide o mesmo rastreio; o histórico fica na memória.
+    const agora = await repositorioLocal.minhaReintroducao();
+    const numero = (RODADAS_DEMO[0]?.numero ?? 0) + 1;
+    RODADAS_DEMO.unshift({
+      id: `rodada-${numero}`,
+      numero,
+      inicio: agora.inicio,
+      fim: hojeSaoPaulo(),
+      registros: agora.registros.length,
+      classificados: agora.itens.filter((i) => i.status !== "nao_iniciado" && i.status !== "em_teste").length,
+      dados: structuredClone(agora),
+    });
+    guardaRegistrosReintroducao.escrever([]);
+    if (opcoes.zerarStatus || opcoes.apagarLista) {
+      guardaItensReintroducao.escrever(
+        guardaItensReintroducao.ler().map((i) => ({ ...i, status: "nao_iniciado" as StatusReintroducao })),
+      );
+    }
+    return { numero };
+  },
+
+  async rastreiosAnteriores() {
+    return RODADAS_DEMO.map(({ dados: _dados, ...r }) => ({ ...r }));
+  },
+
+  async rastreioAnterior(id: string) {
+    const r = RODADAS_DEMO.find((x) => x.id === id);
+    if (!r) throw new Error("Rastreio anterior não encontrado.");
+    return structuredClone(r.dados);
   },
 
   async adicionarItensReintroducao() {
