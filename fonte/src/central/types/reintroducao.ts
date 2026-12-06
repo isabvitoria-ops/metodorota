@@ -136,6 +136,27 @@ export interface RegistroDeReintroducao {
   criadoEm: string;
 }
 
+/** Um rastreio guardado quando a nutricionista começou um novo (0113). */
+export interface RastreioAnterior {
+  id: string;
+  /** 1 = o primeiro rastreio dela. */
+  numero: number;
+  inicio: string | null;
+  /** O dia em que ela começou o novo. */
+  fim: string;
+  registros: number;
+  classificados: number;
+}
+
+/** O que começa do zero, escolhido na janela "Começar um novo rastreio". */
+export interface OpcoesDoRecomeco {
+  /** AAAA-MM-DD: ela volta para a semana 1 nesta data. */
+  inicio: string;
+  zerarStatus: boolean;
+  apagarLista: boolean;
+  apagarRecado: boolean;
+}
+
 /** O retorno inteiro. Serve à tela da paciente e à da nutricionista. */
 export interface Reintroducao {
   /** Se o módulo está ligado para esta paciente. */

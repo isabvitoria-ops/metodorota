@@ -31,6 +31,8 @@ import type {
   Paciente,
   PainelDoDesafio,
   Plano,
+  OpcoesDoRecomeco,
+  RastreioAnterior,
   Reintroducao,
   ResumoIndicacao,
   StatusReintroducao,
@@ -964,6 +966,47 @@ export const repositorioSupabase: Repositorio = {
     const { data, error } = await sb.rpc("rastreios_ativos");
     erro("carregar quem tem rastreio", error);
     return (data ?? []) as string[];
+  },
+
+  async recomecarRastreio(pacienteId: string, opcoes: OpcoesDoRecomeco) {
+    const sb = exigirSupabase();
+    const { data, error } = await sb.rpc("recomecar_rastreio", {
+      p_paciente: pacienteId,
+      p_inicio: opcoes.inicio,
+      p_zerar_status: opcoes.zerarStatus,
+      p_apagar_lista: opcoes.apagarLista,
+      p_apagar_recado: opcoes.apagarRecado,
+    });
+    erro("começar o novo rastreio", error);
+    return { numero: Number((data as Linha | null)?.numero ?? 0) };
+  },
+
+  async rastreiosAnteriores(pacienteId: string) {
+    const sb = exigirSupabase();
+    const { data, error } = await sb
+      .from("reintroducao_rodadas")
+      .select("id, numero, inicio, fim, registros, classificados")
+      .eq("paciente_id", pacienteId)
+      .order("numero", { ascending: false });
+    erro("carregar os rastreios anteriores", error);
+    return ((data ?? []) as Linha[]).map(
+      (l): RastreioAnterior => ({
+        id: texto(l.id),
+        numero: Number(l.numero),
+        inicio: textoOuNulo(l.inicio),
+        fim: texto(l.fim),
+        registros: Number(l.registros ?? 0),
+        classificados: Number(l.classificados ?? 0),
+      }),
+    );
+  },
+
+  async rastreioAnterior(id: string) {
+    const sb = exigirSupabase();
+    const { data, error } = await sb.from("reintroducao_rodadas").select("dados").eq("id", id).single();
+    erro("abrir o rastreio anterior", error);
+    // O mesmo JSON que reintroducao_do_paciente devolvia naquele dia.
+    return ((data as Linha | null)?.dados ?? {}) as Reintroducao;
   },
 
   async adicionarItensReintroducao(pacienteId: string, alimentos: string[]) {

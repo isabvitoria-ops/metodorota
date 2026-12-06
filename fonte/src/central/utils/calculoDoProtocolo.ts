@@ -178,19 +178,88 @@ export function gramasDaTrocaPelaConta(item: ItemProtocolo, troca: TrocaDaTabela
   return r ? r.gramas : null;
 }
 
-/** A quantidade que vale: a que a nutri escreveu, ou a da conta. */
-export function gramasDaTroca(item: ItemProtocolo, troca: TrocaDaTabela, valor: ValorPorCem): number | null {
+const positivo = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
+
+/** Gramas virando medida caseira, de meia em meia: 175 g de kiwi de 76 g = 2,5 unidades. */
+export function meiaEmMeia(gramas: number, medida: { gramas: number }): number {
+  return Math.max(0.5, Math.round((gramas / medida.gramas) * 2) / 2);
+}
+
+export interface QuantidadeDaTroca {
+  gramas: number;
+  /** Na medida caseira; null quando a troca é em gramas. */
+  quantidade: number | null;
+  medida: NonNullable<TrocaDaTabela["medida"]> | null;
+}
+
+/**
+ * A quantidade que vale na troca. Com medida caseira: a que a nutri escreveu
+ * ("2 unidades") ou a conta convertida para a medida. Em gramas: a que ela
+ * escreveu ou a da conta.
+ */
+export function quantidadeDaTroca(item: ItemProtocolo, troca: TrocaDaTabela, valor: ValorPorCem): QuantidadeDaTroca | null {
   if (!item.calculo) return null;
-  if (typeof troca.gramas === "number" && Number.isFinite(troca.gramas) && troca.gramas > 0) return troca.gramas;
-  return gramasDaTrocaPelaConta(item, troca, valor);
+  const m = troca.medida && troca.medida.nome !== "g" && positivo(troca.medida.gramas) ? troca.medida : null;
+  if (m) {
+    let q: number | null = positivo(troca.quantidade) ? troca.quantidade : null;
+    if (q === null) {
+      const conta = gramasDaTrocaPelaConta(item, troca, valor);
+      if (conta === null) return null;
+      q = meiaEmMeia(conta, m);
+    }
+    return { gramas: Math.round(q * m.gramas * 10) / 10, quantidade: q, medida: m };
+  }
+  if (positivo(troca.gramas)) return { gramas: troca.gramas, quantidade: null, medida: null };
+  const conta = gramasDaTrocaPelaConta(item, troca, valor);
+  return conta === null ? null : { gramas: conta, quantidade: null, medida: null };
+}
+
+/**
+ * A troca vira a principal e a principal vira troca ("agora ela prefere
+ * batata a arroz"). A nova principal fica com a quantidade que a troca tinha
+ * (na mesma medida); a antiga entra como primeira troca e passa a seguir a
+ * conta. As outras trocas continuam, recalculadas pela nova principal.
+ * Null quando a troca não tem quantidade (alimento sem dado na tabela).
+ */
+export function trocaViraPrincipal(item: ItemProtocolo, indice: number, valor: ValorPorCem): ItemProtocolo | null {
+  const c = item.calculo;
+  const troca = c?.trocas?.[indice];
+  if (!c || !troca) return null;
+  const q = quantidadeDaTroca(item, troca, valor);
+  if (!q) return null;
+  const antiga: TrocaDaTabela = {
+    codigo: c.codigo,
+    nomeTabela: c.nomeTabela,
+    nome: item.alimento,
+    ...(c.medida ? { medida: { ...c.medida } } : {}),
+  };
+  const outras = (c.trocas ?? []).filter((_, j) => j !== indice);
+  const base: ItemProtocolo = {
+    ...item,
+    alimento: troca.nome,
+    calculo: { ...c, codigo: troca.codigo, nomeTabela: troca.nomeTabela, trocas: [antiga, ...outras] },
+  };
+  return q.medida && q.quantidade !== null
+    ? comMedida(base, q.quantidade, q.medida)
+    : comMedida(base, q.gramas, { nome: "g", gramas: 1 });
+}
+
+/** Os gramas que valem na troca (para kcal e macros). */
+export function gramasDaTroca(item: ItemProtocolo, troca: TrocaDaTabela, valor: ValorPorCem): number | null {
+  return quantidadeDaTroca(item, troca, valor)?.gramas ?? null;
 }
 
 /** O que a paciente lê em "pode trocar por": as calculadas, depois as escritas. */
 export function substituicoesDoItem(item: ItemProtocolo, valor: ValorPorCem): string[] {
   if (!item.calculo) return item.substituicoes;
   const calculadas = (item.calculo.trocas ?? []).map((t) => {
-    const g = gramasDaTroca(item, t, valor);
-    return g === null ? t.nome : `${t.nome} - ${quantidadeDosGramas(g)}`;
+    const q = quantidadeDaTroca(item, t, valor);
+    if (!q) return t.nome;
+    if (q.medida && q.quantidade !== null) {
+      const texto = textoDaMedida(q.quantidade, q.medida.nome, q.medida.plural);
+      return `${t.nome} - ${texto} (${quantidadeDosGramas(q.gramas).replace("g", " g")})`;
+    }
+    return `${t.nome} - ${quantidadeDosGramas(q.gramas)}`;
   });
   return [...calculadas, ...trocasEscritasDe(item)];
 }

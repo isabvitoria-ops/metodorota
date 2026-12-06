@@ -46,6 +46,7 @@ import { Modal } from "./componentes/Modal";
 import { RastreioAlimentar } from "@/central/components/RastreioAlimentar";
 import { DocumentoRastreio } from "@/central/components/DocumentoRastreio";
 import { PadroesDoRastreio } from "@/central/components/PadroesDoRastreio";
+import { RastreiosAnteriores } from "./RastreiosAnteriores";
 import { Esqueleto } from "@/central/components/Esqueleto";
 import { AlimentosDaTroca } from "./AlimentosDaTroca";
 import { catalogo } from "@/central/dados/catalogo";
@@ -190,6 +191,9 @@ function PainelDaPaciente({
   // (que não pode oferecer etapa que o material não tem), a lista e a
   // ligação ao Mapa.
   const [material, definirMaterial] = useState<AlimentoDoMaterial[]>([]);
+  // Com um rastreio antigo aberto, o documento de hoje sai da página: o PDF
+  // pega a primeira folha que encontra e trocaria um pelo outro.
+  const [vendoAnterior, definirVendoAnterior] = useState(false);
 
   useEffect(() => {
     void repositorio
@@ -268,6 +272,14 @@ function PainelDaPaciente({
             aoMudar={comRecarga}
           />
         )}
+        {ativo && (
+          <RastreiosAnteriores
+            paciente={paciente}
+            ocupado={ocupado}
+            comRecarga={comRecarga}
+            aoVerAnterior={definirVendoAnterior}
+          />
+        )}
       </details>
 
       {(aba === "Resumo" || aba === "Linha do tempo") && (
@@ -313,13 +325,15 @@ function PainelDaPaciente({
           {/* O MESMO documento que a paciente imprime. Uma segunda versão
               para ela divergiria da da paciente na primeira mudança — e a
               que divergisse calada seria a que vai para a mão da pessoa. */}
-          <DocumentoRastreio
-            paciente={paciente.nome}
-            semana={dados?.semanaAtual ?? 1}
-            itens={dados?.itens ?? []}
-            registros={dados?.registros ?? []}
-            nutricionista={configuracoes.nomeNutricionista}
-          />
+          {!vendoAnterior && (
+            <DocumentoRastreio
+              paciente={paciente.nome}
+              semana={dados?.semanaAtual ?? 1}
+              itens={dados?.itens ?? []}
+              registros={dados?.registros ?? []}
+              nutricionista={configuracoes.nomeNutricionista}
+            />
+          )}
           {aba === "Linha do tempo" && <LinhaDoTempo dados={dados} />}
         </>
       )}

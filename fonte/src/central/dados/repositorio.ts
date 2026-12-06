@@ -35,6 +35,8 @@ import type {
   Paciente,
   PainelDoDesafio,
   Plano,
+  OpcoesDoRecomeco,
+  RastreioAnterior,
   Reintroducao,
   ResumoIndicacao,
   StatusReintroducao,
@@ -297,6 +299,15 @@ export interface Repositorio {
   definirRastreioDoPaciente(pacienteId: string, ativo: boolean): Promise<void>;
   /** Quem já está com o rastreio ligado, para a lista de pacientes. */
   rastreiosAtivos(): Promise<string[]>;
+  /**
+   * "Começar um novo rastreio": guarda o de agora inteiro em Rastreios
+   * anteriores e zera o que ela escolheu. Tudo ou nada (0113).
+   */
+  recomecarRastreio(pacienteId: string, opcoes: OpcoesDoRecomeco): Promise<{ numero: number }>;
+  /** Os rastreios guardados daquela paciente, do mais novo para o mais antigo. */
+  rastreiosAnteriores(pacienteId: string): Promise<RastreioAnterior[]>;
+  /** Um rastreio guardado, inteiro, no mesmo formato da tela de hoje. */
+  rastreioAnterior(id: string): Promise<Reintroducao>;
   adicionarItensReintroducao(pacienteId: string, alimentos: string[]): Promise<number>;
   adicionarItemLivreReintroducao(pacienteId: string, nome: string): Promise<void>;
   removerItemReintroducao(itemId: string): Promise<void>;

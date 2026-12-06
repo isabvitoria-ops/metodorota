@@ -4475,7 +4475,7 @@ textarea.c-campo:focus {
    macros. No celular, a linha vira um cartão. */
 .c-pc-linha {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 290px repeat(4, 56px) 104px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 290px repeat(4, 56px) 166px;
   align-items: center;
   gap: 8px;
   padding: 8px 0;
@@ -4520,7 +4520,7 @@ textarea.c-campo:focus {
 .c-pc-igualar .c-select { width: auto; }
 .c-pc-troca {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 110px 56px 70px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 290px 56px auto;
   align-items: center;
   gap: 8px;
   padding: 6px 0;
@@ -4528,10 +4528,27 @@ textarea.c-campo:focus {
 }
 .c-pc-troca .c-input { width: 100%; min-width: 0; }
 .c-pc-troca .c-link { justify-self: end; }
-/* A quantidade da troca: a conta vem escrita e ela pode escrever outra. */
-.c-pc-troca-gramas { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-.c-pc-troca .c-pc-troca-gramas .c-input { flex: 0 0 72px; width: 72px; padding-left: 8px; padding-right: 8px; text-align: right; }
-.c-pc-troca-gramas > span { color: var(--text-muted); }
+/* A quantidade da troca: número + medida, como no alimento. A conta vem escrita e ela pode escrever outra. */
+.c-pc-troca .c-pc-qtd-medida .c-input { flex: 0 0 66px; width: 66px; }
+.c-pc-troca-qtd { text-align: left; }
+.c-pc-troca-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; }
+/* Setas para mudar a ordem dos alimentos (a ordem é a que a paciente vê). */
+.c-pc-ordem { display: inline-flex; gap: 2px; }
+.c-pc-seta {
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--marca-azul-profundo);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.c-pc-seta:hover:not(:disabled),
+.c-pc-seta:focus-visible { background: var(--marca-gelo); }
+.c-pc-seta:disabled { opacity: 0.3; cursor: default; }
 .c-pc-troca .c-pc-troca-mudou { border-color: var(--marca-azul-profundo); background: var(--marca-gelo); }
 .c-pc-troca-ajuste { grid-column: 1 / -1; font-size: 13px; color: var(--marca-nanquim); }
 .c-pc-troca-ajuste .c-link { justify-self: auto; }
@@ -4639,7 +4656,8 @@ textarea.c-campo:focus {
   .c-pc-troca > .c-pc-origem,
   .c-pc-troca > .c-pc-n { grid-area: auto; }
   .c-pc-troca > .c-pc-origem,
-  .c-pc-troca > .c-input { grid-column: 1 / -1; }
+  .c-pc-troca > .c-input,
+  .c-pc-troca > .c-pc-troca-qtd { grid-column: 1 / -1; }
   .c-pc-total { grid-template-areas: "origem origem origem origem" "a b c d"; }
   .c-pc-total > span:first-child { grid-area: origem; }
   .c-pc-total > span:empty { display: none; }
@@ -13362,3 +13380,11 @@ textarea.c-campo-input,
   .c-plano { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
   .c-plano-resumo { order: 0; position: sticky; top: 136px; max-height: calc(100vh - 150px); overflow-y: auto; }
 }
+
+/* Rastreabilidade: começar um novo rastreio e os rastreios anteriores (0113). */
+.c-ras-novo { margin-top: 18px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--marca-marfim); }
+.c-ras-novo-titulo { font-size: 15px; color: var(--marca-azul-profundo); }
+.c-ras-novo-rotulo { margin: 14px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--marca-azul-profundo); }
+.c-ras-anteriores { list-style: none; margin: 0; padding: 0; }
+.c-ras-anteriores li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.c-ras-opcao { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; }

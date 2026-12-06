@@ -159,3 +159,51 @@ test("medida personalizada: 100 g de pão de 50 g viram 2 pães, com o plural qu
   assert.equal(novo.calculo!.gramas, 100);
   assert.deepEqual(novo.calculo!.medida, { nome: "pão", gramas: 50, plural: "pães", personalizada: true });
 });
+
+test("troca em medida caseira: a conta vira unidades de meia em meia, e a nutri pode escrever 2", async () => {
+  const { substituicoesDoItem, quantidadeDaTroca, gramasDaTroca } = await import("./calculoDoProtocolo.ts");
+  const valor = (codigo: string, chave: string) => {
+    const t: Record<string, Record<string, number>> = { "taco:182": { energia_kcal: 98 }, "taco:207": { energia_kcal: 51 } };
+    return t[codigo]?.[chave] ?? null;
+  };
+  const banana = itemDaTabela("taco:182", "Banana", 86);
+  // 86 g × 98 kcal/100 g = 84,3 kcal → 84,3 ÷ 0,51 = 165 g de kiwi (de 5 em 5).
+  const kiwi = { codigo: "taco:207", nomeTabela: "Kiwi, cru", nome: "Kiwi", medida: { nome: "unidade", gramas: 76 } };
+  const item = { ...banana, calculo: { ...banana.calculo!, trocas: [kiwi], trocasEscritas: [] } };
+  // 165 ÷ 76 = 2,17 → de meia em meia, 2 unidades = 152 g.
+  assert.deepEqual(quantidadeDaTroca(item, kiwi, valor), { gramas: 152, quantidade: 2, medida: kiwi.medida });
+  assert.deepEqual(substituicoesDoItem(item, valor), ["Kiwi - 2 unidades (152 g)"]);
+  // Ela escreve 3: vale 3 unidades, e as calorias seguem os 228 g.
+  const tres = { ...kiwi, quantidade: 3 };
+  const item3 = { ...item, calculo: { ...item.calculo, trocas: [tres] } };
+  assert.equal(gramasDaTroca(item3, tres, valor), 228);
+  assert.deepEqual(substituicoesDoItem(item3, valor), ["Kiwi - 3 unidades (228 g)"]);
+});
+
+test("troca vira principal: batata passa a principal, arroz vira a primeira troca", async () => {
+  const { trocaViraPrincipal, substituicoesDoItem } = await import("./calculoDoProtocolo.ts");
+  const valor = (codigo: string, chave: string) => {
+    const t: Record<string, Record<string, number>> = { "taco:3": { energia_kcal: 128 }, "taco:92": { energia_kcal: 52 }, "taco:88": { energia_kcal: 77 } };
+    return t[codigo]?.[chave] ?? null;
+  };
+  const arroz = itemDaTabela("taco:3", "Arroz cozido", 150);
+  const item = {
+    ...arroz,
+    calculo: {
+      ...arroz.calculo!,
+      trocas: [
+        { codigo: "taco:92", nomeTabela: "Batata, inglesa, cozida", nome: "Batata inglesa" },
+        { codigo: "taco:88", nomeTabela: "Batata, doce, cozida", nome: "Batata doce" },
+      ],
+      trocasEscritas: ["Macarrão - 130g"],
+    },
+  };
+  // 150 g × 1,28 = 192 kcal → 192 ÷ 0,52 = 369 → 370 g de batata inglesa.
+  const novo = trocaViraPrincipal(item, 0, valor)!;
+  assert.equal(novo.alimento, "Batata inglesa");
+  assert.equal(novo.calculo!.codigo, "taco:92");
+  assert.equal(novo.calculo!.gramas, 370);
+  assert.deepEqual(novo.calculo!.trocas!.map((t) => t.nome), ["Arroz cozido", "Batata doce"]);
+  // O arroz volta a seguir a conta: 370 g × 0,52 = 192,4 kcal → 150 g.
+  assert.deepEqual(substituicoesDoItem(novo, valor), ["Arroz cozido - 150g", "Batata doce - 250g", "Macarrão - 130g"]);
+});
