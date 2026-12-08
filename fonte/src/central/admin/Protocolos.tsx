@@ -23,6 +23,7 @@ import { dataBonita } from "@/central/utils/situacao";
 import { AreaDeLinhas, AreaTexto, Campo, NumeroDecimal, Selecao, Texto } from "./componentes/Campos";
 import { EditorDaMedidaCaseira } from "./EditorDaMedidaCaseira";
 import { ColinhaDeMedidas } from "./ColinhaDeMedidas";
+import { CriarAlimento } from "./CriarAlimento";
 import { Modal } from "./componentes/Modal";
 import { Busca } from "@/central/calculos/Busca";
 import { alimentoPorId, base as baseDaTabela, etiquetaDaFonte, medidasComAGuardada, somaDoNutriente, valorDe, type ItemDaDieta } from "@/central/calculos/tabela";
@@ -709,6 +710,7 @@ function EditorDoProtocolo({
           porCem={porCem}
           tabelaPronta={tabelaPronta}
           erroDaTabela={erroDaTabela}
+          aoNovoAlimento={() => definirVersaoDaTabela((v) => v + 1)}
           aoRecolher={() => definirRecolhidas(alternar(recolhidas, iRefeicao))}
           aoTrocar={(nova) => definirConteudo(trocarRefeicao(conteudo, iRefeicao, nova))}
           aoDuplicar={() => {
@@ -992,6 +994,7 @@ function BlocoDaRefeicao({
   porCem,
   tabelaPronta,
   erroDaTabela,
+  aoNovoAlimento,
   aoRecolher,
   aoTrocar,
   aoDuplicar,
@@ -1003,6 +1006,8 @@ function BlocoDaRefeicao({
   porCem: PorCem;
   tabelaPronta: boolean;
   erroDaTabela: string | null;
+  /** Criou um alimento aqui: a busca e as contas passam a achá-lo. */
+  aoNovoAlimento: () => void;
   refeicao: RefeicaoProtocolo;
   grupos: GrupoDoProtocolo[];
   receitas: ReceitaDaNutri[];
@@ -1021,6 +1026,8 @@ function BlocoDaRefeicao({
   const [detalhes, definirDetalhes] = useState<ReadonlySet<string>>(new Set<string>());
   // O último alimento que saiu, para ela poder voltar atrás num clique errado.
   const [removido, definirRemovido] = useState<{ iOpcao: number; iItem: number; item: ItemProtocolo } | null>(null);
+  // Em qual opção ela está criando um alimento novo (null: nenhuma).
+  const [criandoEm, definirCriandoEm] = useState<number | null>(null);
 
   function trocarOpcao(iOpcao: number, nova: OpcaoProtocolo) {
     aoTrocar({ ...refeicao, opcoes: refeicao.opcoes.map((o, j) => (j === iOpcao ? nova : o)) });
@@ -1301,6 +1308,21 @@ function BlocoDaRefeicao({
           </div>
 
           <div className="c-acoes-refeicao" style={{ gap: 16, flexWrap: "wrap" }}>
+            {tabelaPronta && (
+              <button type="button" className="c-link" onClick={() => definirCriandoEm(iOpcao)}>
+                + Criar alimento (com macros)
+              </button>
+            )}
+            {criandoEm === iOpcao && (
+              <CriarAlimento
+                aoFechar={() => definirCriandoEm(null)}
+                aoCriar={(novo) => {
+                  definirCriandoEm(null);
+                  aoNovoAlimento();
+                  trocarOpcao(iOpcao, { ...opcao, itens: [...opcao.itens, itemDaTabela(novo.id, novo.nome, novo.gramas)] });
+                }}
+              />
+            )}
             <button
               type="button"
               className="c-link"
