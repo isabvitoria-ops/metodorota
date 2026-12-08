@@ -12,7 +12,7 @@
  * para 100 g (o jeito das tabelas) aparece na tela antes de salvar.
  */
 import { useState } from "react";
-import { salvarAlimento } from "@/central/calculos/motor/meusAlimentos.mjs";
+import { listarAlimentos, salvarAlimento } from "@/central/calculos/motor/meusAlimentos.mjs";
 import { guardarNaConta } from "@/central/calculos/meusNaConta";
 import { base } from "@/central/calculos/tabela";
 import { energiaPadronizada } from "@/central/calculos/motor/energia.mjs";
@@ -49,6 +49,13 @@ export function CriarAlimento({ aoCriar, aoFechar }: { aoCriar: (a: AlimentoCria
   const [naRefeicao, definirNaRefeicao] = useState("");
   const [erro, definirErro] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);
+  // Já gravado neste navegador mas a conta falhou: tentar de novo usa o
+  // MESMO id (não duplica) e ela pode pôr na refeição mesmo assim.
+  const [semConta, definirSemConta] = useState<AlimentoCriado | null>(null);
+  const mesmoNome = (a: string) => a.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  const jaExiste = nome.trim()
+    ? (listarAlimentos() as { nome: string }[]).find((a) => mesmoNome(a.nome) === mesmoNome(nome))
+    : undefined;
 
   const gramasDaPorcao = numeroDeTexto(porcao);
   const porcaoOk = gramasDaPorcao !== null && gramasDaPorcao > 0;
@@ -93,20 +100,24 @@ export function CriarAlimento({ aoCriar, aoFechar }: { aoCriar: (a: AlimentoCria
     definirOcupado(true);
     try {
       const salvo = salvarAlimento({
+        id: semConta?.id,
         nome,
         grupo: "Meus alimentos",
         ...Object.fromEntries(CAMPOS.map(([k]) => [k, paraCem(numeros[k], gramasDaPorcao)])),
         medidas: temMedida ? [{ nome: medidaNome.trim(), gramas: gMedida }] : [],
       }) as { id: string; nome: string };
       base.remontar();
-      // A conta é a cópia que não some. Se falhar, o alimento já está neste
-      // navegador e entra na refeição; o Cálculos oferece levar depois.
+      const criado = { id: salvo.id, nome: salvo.nome, gramas: gramasNaRefeicao };
+      // A conta é a cópia que não some: sem ela, em outro aparelho o
+      // alimento fica sem cálculo. Falhou? Ela fica sabendo e escolhe.
       try {
         await guardarNaConta(salvo as { id: string } & Record<string, unknown>);
       } catch {
-        /* segue: fica só neste navegador até "Levar para a minha conta" */
+        definirSemConta(criado);
+        definirOcupado(false);
+        return;
       }
-      aoCriar({ id: salvo.id, nome: salvo.nome, gramas: gramasNaRefeicao });
+      aoCriar(criado);
     } catch (e) {
       definirErro(e instanceof Error ? e.message : String(e));
       definirOcupado(false);
@@ -186,6 +197,20 @@ export function CriarAlimento({ aoCriar, aoFechar }: { aoCriar: (a: AlimentoCria
         </label>
       </div>
 
+      {jaExiste && !semConta && (
+        <p className="c-dica" role="status" style={{ marginTop: 10 }}>
+          Você já tem “{jaExiste.nome}” nos seus alimentos. Se for o mesmo, feche e use a busca; salvando aqui, fica um segundo.
+        </p>
+      )}
+
+      {semConta && (
+        <p className="c-erro" role="alert">
+          Salvei neste navegador, mas não consegui guardar na sua conta (sem internet?). Neste aparelho a conta da refeição funciona; em
+          outro, só depois de guardar. Tente de novo ou ponha na refeição assim mesmo (em Cálculos, “Levar para a minha conta” resolve
+          depois).
+        </p>
+      )}
+
       {erro && (
         <p className="c-erro" role="alert">
           {erro}
@@ -195,8 +220,13 @@ export function CriarAlimento({ aoCriar, aoFechar }: { aoCriar: (a: AlimentoCria
         <button type="button" className="c-botao c-botao-secundario" onClick={aoFechar}>
           Cancelar
         </button>
+        {semConta && (
+          <button type="button" className="c-botao c-botao-secundario" disabled={ocupado} onClick={() => aoCriar(semConta)}>
+            Pôr na refeição assim mesmo
+          </button>
+        )}
         <button type="button" className="c-botao" disabled={ocupado} onClick={() => void salvar()}>
-          {ocupado ? "Salvando…" : "Salvar e pôr na refeição"}
+          {ocupado ? "Salvando…" : semConta ? "Tentar guardar de novo" : "Salvar e pôr na refeição"}
         </button>
       </div>
     </Modal>
