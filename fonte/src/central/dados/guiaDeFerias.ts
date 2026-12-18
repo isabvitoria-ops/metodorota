@@ -130,10 +130,11 @@ export const GUIA_DE_FERIAS: SecaoDeFerias[] = [
     blocos: [
       {
         tipo: "destaque",
-        titulo: "O meu combinado",
-        texto: "Na sorveteria, eu peço 1 bola de fruta e 1 mais docinha, na casquinha simples. Fica gostoso e não vira refeição.",
+        titulo: "Vamos fazer um combinado?",
+        texto: "1 bola de fruta + 1 bola do sabor da sua preferência (“pistache, biscoito, chocolate Dubai...”), na casquinha simples.",
         imagem: desenho("casquinha"),
-        kcal: "230 a 245",
+        // Fruta 70 a 85 + bola cremosa 120 (creme) a 150 (gelato/pistache) + casquinha 40.
+        kcal: "230 a 275",
         origem: "conta",
       },
       {
