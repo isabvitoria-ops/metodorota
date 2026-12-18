@@ -7,6 +7,7 @@ import { NavPrincipal } from "./components/NavPrincipal";
 import { Home } from "./pages/Home";
 import { TrocaInteligente } from "./pages/TrocaInteligente";
 import { ComerFora } from "./pages/ComerFora";
+import { Ferias } from "./pages/Ferias";
 import { CategoriaDetalhe } from "./pages/CategoriaDetalhe";
 import { EstabelecimentoDetalhe } from "./pages/EstabelecimentoDetalhe";
 import { Desafio } from "./pages/Desafio";
@@ -73,6 +74,7 @@ export function CentralApp() {
           <Route path="substituicoes" element={<Navigate to={rotas.trocas} replace />} />
           <Route path="substituicoes/:grupoId" element={<Navigate to={rotas.trocas} replace />} />
           <Route path="comer-fora" element={<ComArea chave="comer_fora"><ComerFora /></ComArea>} />
+          <Route path="ferias" element={<Ferias />} />
           <Route path="comer-fora/:categoriaId" element={<ComArea chave="comer_fora"><CategoriaDetalhe /></ComArea>} />
           <Route
             path="comer-fora/:categoriaId/:estabelecimentoId"

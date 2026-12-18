@@ -118,6 +118,13 @@ const ATALHOS: { rota: string; icone: NomeIcone; titulo: string; descricao: stri
     descricao: "Substitua alimentos mantendo a quantidade adequada.",
   },
   {
+    rota: rotas.ferias,
+    grupo: "ferramentas",
+    icone: "sol",
+    titulo: "Férias",
+    descricao: "Picolé, praia, panetone e drinks, com a porção de cada um.",
+  },
+  {
     rota: rotas.cozinha,
     grupo: "ferramentas",
     icone: "receita",

@@ -16,6 +16,7 @@ export const rotas = {
   substituicoes: "/substituicoes",
   grupo: (grupoId: string) => `/substituicoes/${grupoId}`,
   comerFora: "/comer-fora",
+  ferias: "/ferias",
   categoria: (categoriaId: string) => `/comer-fora/${categoriaId}`,
   estabelecimento: (categoriaId: string, estabelecimentoId: string) =>
     `/comer-fora/${categoriaId}/${estabelecimentoId}`,
